@@ -1,12 +1,14 @@
 name: Markets data
 
 on:
+  # The main runs come from Vercel Cron, which calls workflow_dispatch each
+  # weekday around 18:00 and 22:00 UTC (see vercel.json and
+  # src/app/api/cron/markets). FRED gets the previous weekday's ICE closes
+  # around noon ET, so Friday's arrive Monday; Treasury posts the day's curve
+  # by late afternoon ET. GitHub's scheduler drops most of the hourly slots
+  # below, so they are only a fallback. Runs with nothing new stop after two
+  # small requests and commit nothing.
   schedule:
-    # Hourly through the release windows, 10am to 8pm ET on weekdays (UTC
-    # hours chosen to cover both EST and EDT). Treasury posts the day's curve
-    # by late afternoon ET; FRED gets the previous weekday's ICE closes around
-    # noon ET, so Friday's arrive Monday. Weekends never bring anything new.
-    # Runs with nothing new stop after two small requests and commit nothing.
     - cron: "23 14-23 * * 1-5"
     - cron: "23 0-1 * * 2-6"
   workflow_dispatch:

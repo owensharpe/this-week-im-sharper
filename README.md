@@ -136,10 +136,13 @@ and write on this repo) set in Vercel. The workflow caches the embedding model s
 re-downloaded every run, and commits any new digest back to `main`. It has produced 85
 consecutive daily digests since 2026-05-19.
 
-[`markets-data.yml`](.github/workflows/markets-data.yml) runs hourly from 10am to 8pm ET on
-weekdays, the window when Treasury posts the day's curve and FRED posts the previous weekday's
-ICE closes. Each run first asks both sources for their newest date and only does the full pull
-for a half that has moved, so most runs finish after two small requests. It needs a free
+[`markets-data.yml`](.github/workflows/markets-data.yml) is started the same way, by two Vercel
+Cron calls to [`/api/cron/markets`](src/app/api/cron/markets/route.ts) each weekday: around
+18:00 UTC, after FRED posts the previous weekday's ICE closes at about noon ET, and around
+22:00 UTC, after Treasury posts the day's curve. It also has an hourly weekday schedule on
+GitHub, but GitHub skips most of those slots, so they are only a fallback. Each run first asks
+both sources for their newest date and only does the full pull for a half that has moved, so
+most runs finish after two small requests. It needs a free
 `FRED_API_KEY` secret for the ICE series; without one it still refreshes the Treasury curve.
 Either half that fails to refresh keeps its previous copy, and the file is only rewritten when
 a newer close arrives.
