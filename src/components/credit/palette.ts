@@ -1,28 +1,24 @@
 /**
- * Chart colours by role. Plain module (not "use client") so server
- * components can read it too. Values live in globals.css as --viz-* tokens.
+ * Name: palette.ts
+ * Author: Owen Sharpe
+ * Description: Chart colors by role, pointing at the viz tokens in globals.css, plus the heatmap cell shading helper.
  */
 
-/** Today's series, or a lone series. */
+/** today's series, or a lone series */
 export const INK = "var(--viz-ink)";
-/** A backdrop series when there's only one thing to compare against. */
+/** backdrop series when there's only one thing to compare against */
 export const COMPARE = "var(--viz-compare)";
-/** Up to four series beside the ink one, in this order. Validated as a set. */
+/** up to four series beside ink, in order; validated as a set */
 export const SLOTS = ["var(--viz-1)", "var(--viz-2)", "var(--viz-3)", "var(--viz-4)"] as const;
-/** How many series a chart lets you turn on at once. */
+/** how many series a chart lets you turn on at once */
 export const MAX_SERIES = 4;
-/** Heatmap poles. */
+/** heatmap gain pole, paired with LOSS */
 export const GAIN = "var(--viz-1)";
-/**
- * Positive returns use a teal-green instead of blue, closer to the usual
- * green-for-up. A truer green fails the colourblind check against claret;
- * this one passes (light mode in the warning band, which the printed signs
- * cover). Spread and yield shading stay blue.
- */
+/** returns use teal-green; a truer green fails the colorblind check vs claret */
 export const RETURN_GAIN = "var(--viz-4)";
 export const LOSS = "var(--viz-2)";
 
-/** Tinted cell background: blue for positive, claret for negative, scaled to `scale`. */
+/** tinted cell background: blue positive, claret negative, scaled to `scale` */
 export function heatStyle(v: number | null | undefined, scale: number, max = 32, gain: string = GAIN) {
   if (v == null || v === 0 || !scale) return undefined;
   const strength = Math.round(Math.min(1, Math.abs(v) / scale) * max);

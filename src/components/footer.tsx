@@ -1,7 +1,13 @@
+/**
+ * Name: footer.tsx
+ * Author: Owen Sharpe
+ * Description: The site footer with section links, GitHub and LinkedIn, and the copyright line.
+ */
+
 import Link from "next/link";
 import { GITHUB_REPO_URL, LINKEDIN_URL } from "@/lib/links";
 
-/** Same order as the header's nav, so the two read as one set of sections. */
+/** same order as the header nav */
 const FOOTER_LINKS = [
   { href: "/dashboard", label: "Dashboard" },
   { href: "/markets", label: "Markets" },

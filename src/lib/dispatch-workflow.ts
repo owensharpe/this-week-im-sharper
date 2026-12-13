@@ -1,15 +1,10 @@
 /**
- * Starts a GitHub Actions workflow on main. The Vercel Cron routes under
- * src/app/api/cron use it because GitHub's own scheduler starts jobs hours
- * late or drops them; a workflow_dispatch run starts within seconds.
- *
- * Needs two environment variables in the Vercel project:
- *   CRON_SECRET        Vercel sends it as a bearer token on every cron call,
- *                      so anything else hitting these URLs is turned away.
- *   GH_DISPATCH_TOKEN  A fine-grained GitHub token for this repo only, with
- *                      Actions read and write.
+ * Name: dispatch-workflow.ts
+ * Author: Owen Sharpe
+ * Description: Starts a GitHub Actions workflow on main for the Vercel Cron routes, since GitHub's own scheduler runs hours late.
  */
 
+// needs CRON_SECRET and GH_DISPATCH_TOKEN set in the vercel project
 const REPO = "owensharpe/this-week-im-sharper";
 
 export async function dispatchWorkflow(request: Request, workflow: string): Promise<Response> {
@@ -38,8 +33,7 @@ export async function dispatchWorkflow(request: Request, workflow: string): Prom
   );
 
   if (!res.ok) {
-    // GitHub's error body names the problem (bad token, missing scope) and
-    // never echoes the token, so it's safe to pass through to the logs.
+    // github's error body never echoes the token, so it's safe to log
     const detail = (await res.text()).slice(0, 300);
     console.error(`${workflow} dispatch failed: HTTP ${res.status} ${detail}`);
     return Response.json({ error: `GitHub returned ${res.status}`, detail }, { status: 502 });

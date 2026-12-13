@@ -1,3 +1,9 @@
+/**
+ * Name: pdf-document.tsx
+ * Author: Owen Sharpe
+ * Description: Renders a research paper PDF page by page with react-pdf, sized to the width of its container.
+ */
+
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -6,28 +12,19 @@ import type { PDFDocumentProxy } from "pdfjs-dist";
 import "react-pdf/dist/Page/AnnotationLayer.css";
 import "react-pdf/dist/Page/TextLayer.css";
 
-// Resolved through the bundler rather than hardcoded, so the worker can never
-// drift out of version lockstep with the pdfjs-dist that react-pdf imports —
-// a mismatch there fails at runtime with an unhelpful message.
+// bundler-resolved so the worker can't drift from react-pdf's pdfjs-dist version
 pdfjs.GlobalWorkerOptions.workerSrc = new URL(
   "pdfjs-dist/build/pdf.worker.min.mjs",
   import.meta.url
 ).toString();
 
-/** US Letter, used for page placeholders until the real ratio is known. */
+/** us letter, for placeholders until the real ratio is known */
 const FALLBACK_ASPECT = 11 / 8.5;
 
-/**
- * Render a page only once it is within 1.5 viewports of the scroll position.
- * A 20-page paper rasterised all at once is tens of megabytes of canvas, which
- * is what makes naive PDF embeds crawl on phones.
- */
+/** render within 1.5 viewports only; rasterising every page crawls on phones */
 const RENDER_MARGIN = "150% 0px";
 
-/**
- * A band across the middle of the viewport. Whichever page overlaps it is the
- * one the reader is looking at, which drives the page counter.
- */
+/** mid-viewport band; the page overlapping it drives the page counter */
 const CURRENT_PAGE_MARGIN = "-45% 0px -45% 0px";
 
 export default function PdfDocument({
@@ -46,8 +43,7 @@ export default function PdfDocument({
   const [rendered, setRendered] = useState<Set<number>>(() => new Set([1]));
   const [failed, setFailed] = useState(false);
 
-  // Pages are rasterised at the container's pixel width, so the width has to be
-  // measured rather than guessed, and re-measured when the window resizes.
+  // pages rasterise at container pixel width, so measure it and re-measure on resize
   useEffect(() => {
     const element = containerRef.current;
     if (!element) return;
@@ -62,9 +58,7 @@ export default function PdfDocument({
     async (pdf: PDFDocumentProxy) => {
       setNumPages(pdf.numPages);
       onNumPages?.(pdf.numPages);
-      // Page 1's ratio sizes every placeholder. Papers are uniform in page size,
-      // and being wrong on a stray landscape figure page only means the scroll
-      // position shifts slightly as that page renders.
+      // page 1's ratio sizes every placeholder; a stray landscape page just shifts scroll
       const page = await pdf.getPage(1);
       const viewport = page.getViewport({ scale: 1 });
       setAspect(viewport.height / viewport.width);
@@ -85,7 +79,7 @@ export default function PdfDocument({
           Number((entry.target as HTMLElement).dataset.page)
         );
         setRendered((prev) => new Set([...prev, ...pages]));
-        // Rendered pages stay mounted, so there is nothing left to watch for.
+        // rendered pages stay mounted, so stop watching them
         entering.forEach((entry) => renderObserver.unobserve(entry.target));
       },
       { rootMargin: RENDER_MARGIN }
@@ -139,8 +133,7 @@ export default function PdfDocument({
         externalLinkTarget="_blank"
         loading={<PageSkeleton aspect={aspect} />}
         error={null}
-        // Announced by the surrounding figure instead; the canvas stack itself
-        // is noise to a screen reader, which should be handed the PDF link.
+        // canvas is noise to screen readers; the figure offers the pdf link
         aria-hidden
       >
         <div className="space-y-4">
@@ -156,8 +149,7 @@ export default function PdfDocument({
                   pageNumber={page}
                   width={width}
                   loading={null}
-                  // Keeps text selectable and findable with the browser's own
-                  // find-in-page, which a plain image of a page would lose.
+                  // keeps text selectable and searchable with find-in-page
                   renderTextLayer
                   renderAnnotationLayer
                 />

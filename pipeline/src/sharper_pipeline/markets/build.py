@@ -1,6 +1,6 @@
 """Entry point: Treasury + FRED -> content/credit/latest.json.
 
-Each half refreshes independently. If one can't be fetched (no FRED key, a
+Each section (rates, credit, policy, macro) refreshes independently. If one can't be fetched (no FRED key, a
 Treasury outage), the previous file's copy of that half is kept, so the page
 never loses data it already had. The file is only rewritten when at least one
 half has a newer observation, which keeps the daily commit honest.
@@ -20,6 +20,7 @@ from . import fred, treasury
 from .analytics import (
     TimeSeries,
     change,
+    minus_months,
     percentile,
     period_return,
     rounded,
@@ -35,8 +36,13 @@ from .models import (
     Credit,
     CreditBucket,
     Curve,
+    GlobalSpread,
+    Macro,
+    MacroIndicator,
     MarketsSnapshot,
     MaturityBucket,
+    Policy,
+    PolicyMove,
     Rates,
     Replay,
     Slope,
@@ -47,15 +53,24 @@ from .series import (
     CHANGE_WINDOWS,
     CREDIT_LOOKBACK_DAYS,
     CURVE_COMPARISONS,
+    EFFR,
+    GLOBAL_SPREADS,
+    MACRO_INDICATORS,
+    MACRO_YEARS,
     MATURITY_BUCKETS,
     MATURITY_COMPARISONS,
     NOMINAL_TENORS,
+    POLICY_LOWER,
+    POLICY_UPPER,
+    POLICY_YEARS,
     RANGE_DAYS,
     RATING_BUCKETS,
     REAL_TENORS,
     RETURN_WINDOWS,
+    MacroSpec,
     SLOPES,
     SNAPSHOT_WEEKS,
+    SOFR,
     TREASURY_YEARS,
 )
 
@@ -71,9 +86,29 @@ SOURCES = [
         name="ICE Data Indices, LLC",
         url="https://fred.stlouisfed.org/release?rid=209",
         note=(
-            "ICE BofA US Corporate and US High Yield indices data for "
+            "ICE BofA US Corporate, US High Yield, Euro High Yield and Emerging "
+            "Markets Corporate Plus indices data for "
             "option-adjusted spreads, effective yields, and total return index "
             "values, are retrieved from FRED, Federal Reserve Bank of St. Louis."
+        ),
+    ),
+    Source(
+        name="Federal Reserve Bank of New York",
+        url="https://www.newyorkfed.org/markets/reference-rates",
+        note=(
+            "The effective federal funds rate and the Secured Overnight Financing "
+            "Rate (SOFR), with the federal funds target range set by the Federal "
+            "Reserve, retrieved from FRED."
+        ),
+    ),
+    Source(
+        name="FRED, Federal Reserve Bank of St. Louis",
+        url="https://fred.stlouisfed.org/",
+        note=(
+            "Seasonally adjusted macro indicators such as CPI, payrolls, unemployment, "
+            "hourly earnings and job openings from the Bureau of Labor Statistics; "
+            "GDP and PCE prices from the Bureau of Economic Analysis; retail sales "
+            "from the Census Bureau; and jobless claims from the Department of Labor."
         ),
     ),
 ]
@@ -196,8 +231,21 @@ def _bucket(spec, oas: TimeSeries | None, ey: TimeSeries | None, tr: TimeSeries 
     return bucket
 
 
+def _global_spread(key: str, label: str, oas: TimeSeries | None, dates: list[date],
+                   as_of: date) -> GlobalSpread:
+    spread = GlobalSpread(key=key, label=label)
+    if oas:
+        spread.oas_bp = _bp(oas.values[-1])
+        spread.oas_changes_bp = {w: rounded(change(oas, w, 100, as_of), 1) for w in CHANGE_WINDOWS}
+        spread.oas_history_bp = [_bp(oas.value_on(d)) for d in dates]
+    else:
+        spread.oas_history_bp = [None] * len(dates)
+    return spread
+
+
 def credit_from_series(oas: SeriesMap, yields: SeriesMap, returns: SeriesMap,
-                       maturity: SeriesMap, ytw: SeriesMap | None = None) -> Credit:
+                       maturity: SeriesMap, ytw: SeriesMap | None = None,
+                       global_spreads: SeriesMap | None = None) -> Credit:
     available = [s for s in oas.values() if s]
     if not available:
         raise Unavailable("no ICE OAS series came back from FRED")
@@ -207,6 +255,7 @@ def credit_from_series(oas: SeriesMap, yields: SeriesMap, returns: SeriesMap,
     # One more week-end than columns: the oldest is the first column's start.
     ends = week_ends(dates, SNAPSHOT_WEEKS + 1)
     ytw = ytw or {}
+    global_spreads = global_spreads or {}
 
     buckets = [
         _bucket(spec, oas.get(spec.key), yields.get(spec.key), returns.get(spec.key),
@@ -231,6 +280,11 @@ def credit_from_series(oas: SeriesMap, yields: SeriesMap, returns: SeriesMap,
         dates=[d.isoformat() for d in dates],
         buckets=buckets,
         maturity=maturity_buckets,
+        # lined up on the US dates, which the global indices share
+        global_spreads=[
+            _global_spread(key, label, global_spreads.get(key), dates, as_of)
+            for key, label, _ in GLOBAL_SPREADS
+        ],
         # A latest close before Friday means the newest week is still running.
         weeks=[
             WeekEnd(date=e.isoformat(), partial=(k == 0 and e.weekday() < 4))
@@ -243,17 +297,21 @@ def credit_from_series(oas: SeriesMap, yields: SeriesMap, returns: SeriesMap,
 Fetcher = Callable[[str, date], TimeSeries]
 
 
+def _pull(fetch: Fetcher, series_id: str, start: date) -> TimeSeries | None:
+    """One bad series costs one cell, not the whole section. A missing key
+    still propagates, since every other call would fail the same way."""
+    try:
+        return fetch(series_id, start) or None
+    except FetchError as exc:
+        log.warning("%s", exc)
+        return None
+
+
 def build_credit(today: date, fetch: Fetcher = fred.fetch_series) -> Credit:
     start = today - timedelta(days=CREDIT_LOOKBACK_DAYS)
 
     def pull(series_id: str) -> TimeSeries | None:
-        # One bad series costs one cell, not the whole section. A missing key
-        # still propagates, since every other call would fail the same way.
-        try:
-            return fetch(series_id, start) or None
-        except FetchError as exc:
-            log.warning("%s", exc)
-            return None
+        return _pull(fetch, series_id, start)
 
     return credit_from_series(
         oas={b.key: pull(b.oas) for b in RATING_BUCKETS},
@@ -261,7 +319,126 @@ def build_credit(today: date, fetch: Fetcher = fred.fetch_series) -> Credit:
         returns={b.key: pull(b.total_return) for b in RATING_BUCKETS},
         maturity={key: pull(series_id) for key, _, series_id in MATURITY_BUCKETS},
         ytw={b.key: pull(b.yield_to_worst) for b in RATING_BUCKETS},
+        global_spreads={key: pull(series_id) for key, _, series_id in GLOBAL_SPREADS},
     )
+
+
+# --- macro ------------------------------------------------------------------
+# Monthly and weekly releases, so there is no single close to check for
+# freshness. Every run pulls the dozen series in full, which also picks up
+# revisions (GDP's second estimate, payroll revisions), and the file is only
+# rewritten when a figure actually changed.
+
+
+def _previous_period(d: date, frequency: str) -> date:
+    if frequency == "weekly":
+        return d - timedelta(days=7)
+    return minus_months(d, 3 if frequency == "quarterly" else 1)
+
+
+def _year_before(d: date, frequency: str) -> date:
+    return d - timedelta(days=364) if frequency == "weekly" else minus_months(d, 12)
+
+
+def macro_figures(spec: MacroSpec, raw: TimeSeries) -> TimeSeries:
+    """The figure as it's quoted, from the published levels. A change whose
+    comparison period is missing (a shutdown skipped a release) is left out
+    rather than bridged across the gap."""
+    level = {d: v * spec.scale for d, v in zip(raw.dates, raw.values)}
+    pairs = []
+    for d, v in level.items():
+        if spec.transform == "level":
+            pairs.append((d, v))
+            continue
+        back = _year_before(d, spec.frequency) if spec.transform == "yoy" else _previous_period(d, spec.frequency)
+        ref = level.get(back)
+        if ref is None:
+            continue
+        if spec.transform == "diff":
+            pairs.append((d, v - ref))
+        elif ref:
+            pairs.append((d, (v / ref - 1.0) * 100.0))
+    return TimeSeries.from_pairs(pairs)
+
+
+def _indicator(spec: MacroSpec, raw: TimeSeries | None, since: date) -> MacroIndicator:
+    indicator = MacroIndicator(
+        key=spec.key, label=spec.label, group=spec.group, measure=spec.measure, transform=spec.transform,
+        unit=spec.unit, frequency=spec.frequency, source=spec.source, series_id=spec.series_id,
+    )
+    figures = macro_figures(spec, raw) if raw else TimeSeries()
+    if not figures:
+        return indicator
+    digits = 2 if spec.unit == "pct" else 1
+    latest = figures.dates[-1]
+    indicator.period = latest.isoformat()
+    indicator.latest = rounded(figures.values[-1], digits)
+    indicator.prior = rounded(figures.value_on(_previous_period(latest, spec.frequency)), digits)
+    indicator.year_ago = rounded(figures.value_on(_year_before(latest, spec.frequency)), digits)
+    kept = [(d, v) for d, v in zip(figures.dates, figures.values) if d >= since]
+    indicator.dates = [d.isoformat() for d, _ in kept]
+    indicator.values = [round(v, digits) for _, v in kept]
+    return indicator
+
+
+def macro_from_series(raw: SeriesMap, today: date) -> Macro:
+    """`raw` maps FRED series ids to their published levels."""
+    since = date(today.year - MACRO_YEARS, 1, 1)
+    indicators = [_indicator(spec, raw.get(spec.series_id), since) for spec in MACRO_INDICATORS]
+    periods = [i.period for i in indicators if i.period]
+    if not periods:
+        raise Unavailable("no macro series came back from FRED")
+    return Macro(as_of=max(periods), indicators=indicators)
+
+
+def build_macro(today: date, fetch: Fetcher = fred.fetch_series) -> Macro:
+    start = date(today.year - MACRO_YEARS - 1, 1, 1)
+    raw: SeriesMap = {}
+    # CPI feeds two indicators but is fetched once.
+    for series_id in dict.fromkeys(spec.series_id for spec in MACRO_INDICATORS):
+        raw[series_id] = _pull(fetch, series_id, start)
+    return macro_from_series(raw, today)
+
+
+# --- policy -----------------------------------------------------------------
+
+
+def policy_from_series(upper: TimeSeries | None, lower: TimeSeries | None,
+                       effr: TimeSeries | None, sofr: TimeSeries | None) -> Policy:
+    overnight = [s for s in (effr, sofr) if s]
+    if not upper or not lower or not overnight:
+        raise Unavailable("no Fed target range or overnight rates came back from FRED")
+    dates = sorted(set().union(*(s.dates for s in overnight)))
+
+    # The range is daily but changes a few times a year, so keep only the moves.
+    lows = dict(zip(lower.dates, lower.values))
+    moves: list[PolicyMove] = []
+    for d, hi in zip(upper.dates, upper.values):
+        lo = lows.get(d)
+        if lo is None:
+            continue
+        if not moves or (moves[-1].lower_pct, moves[-1].upper_pct) != (lo, hi):
+            moves.append(PolicyMove(date=d.isoformat(), lower_pct=lo, upper_pct=hi))
+    if not moves:
+        raise Unavailable("the Fed target range bounds never line up")
+    # From the range in force when `dates` begin; the window may start mid-range.
+    first = dates[0].isoformat()
+    moves = moves[max((i for i, m in enumerate(moves) if m.date <= first), default=0):]
+
+    return Policy(
+        as_of=dates[-1].isoformat(),
+        target_lower_pct=moves[-1].lower_pct,
+        target_upper_pct=moves[-1].upper_pct,
+        moves=moves,
+        dates=[d.isoformat() for d in dates],
+        effr_pct=[rounded(effr.value_on(d), 2) if effr else None for d in dates],
+        sofr_pct=[rounded(sofr.value_on(d), 2) if sofr else None for d in dates],
+    )
+
+
+def build_policy(today: date, fetch: Fetcher = fred.fetch_series) -> Policy:
+    start = date(today.year - POLICY_YEARS, 1, 1)
+    return policy_from_series(*(_pull(fetch, s, start) for s in (POLICY_UPPER, POLICY_LOWER, EFFR, SOFR)))
 
 
 # --- freshness --------------------------------------------------------------
@@ -272,6 +449,11 @@ def build_credit(today: date, fetch: Fetcher = fred.fetch_series) -> Credit:
 
 def treasury_latest(today: date) -> date | None:
     return treasury.latest_date(treasury.NOMINAL, today.year)
+
+
+def policy_latest(today: date) -> date | None:
+    # EFFR and SOFR post together each morning for the previous business day.
+    return fred.latest_date(EFFR)
 
 
 def fred_latest(today: date) -> date | None:
@@ -309,10 +491,14 @@ def _newer(fresh, previous):
 
 
 def _as_of(snapshot: MarketsSnapshot) -> tuple:
+    """What has to differ for a write. Macro is compared whole, since a
+    revision changes figures without adding a period."""
     return (
         snapshot.schema_version,
         snapshot.rates.as_of if snapshot.rates else None,
         snapshot.credit.as_of if snapshot.credit else None,
+        snapshot.policy.as_of if snapshot.policy else None,
+        snapshot.macro.model_dump_json() if snapshot.macro else None,
     )
 
 
@@ -327,11 +513,14 @@ def load(path: Path) -> MarketsSnapshot | None:
 
 
 def assemble(previous: MarketsSnapshot | None, rates: Rates | None,
-             credit: Credit | None) -> MarketsSnapshot | None:
+             credit: Credit | None, macro: Macro | None = None,
+             policy: Policy | None = None) -> MarketsSnapshot | None:
     """The snapshot to write, or None when nothing has moved since last time."""
     snapshot = MarketsSnapshot(
         rates=_newer(rates, previous.rates if previous else None),
         credit=_newer(credit, previous.credit if previous else None),
+        macro=macro if macro is not None else (previous.macro if previous else None),
+        policy=_newer(policy, previous.policy if previous else None),
         sources=SOURCES,
     )
     if previous is not None and _as_of(previous) == _as_of(snapshot):
@@ -347,6 +536,7 @@ def run(today: date | None = None, out_dir: Path | None = None) -> MarketsSnapsh
     current = previous if previous and previous.schema_version == SCHEMA_VERSION else None
     have_rates = current.rates.as_of if current and current.rates else None
     have_credit = current.credit.as_of if current and current.credit else None
+    have_policy = current.policy.as_of if current and current.policy else None
 
     rates = credit = None
     if _behind("Treasury", treasury_latest, today, have_rates):
@@ -361,8 +551,23 @@ def run(today: date | None = None, out_dir: Path | None = None) -> MarketsSnapsh
             log.warning("FRED_API_KEY not set; credit not refreshed")
         except (FetchError, Unavailable) as exc:
             log.warning("credit not refreshed: %s", exc)
+    policy = None
+    if _behind("FRED policy rates", policy_latest, today, have_policy):
+        try:
+            policy = build_policy(today)
+        except fred.MissingApiKey:
+            log.warning("FRED_API_KEY not set; policy rates not refreshed")
+        except (FetchError, Unavailable) as exc:
+            log.warning("policy rates not refreshed: %s", exc)
+    macro = None
+    try:
+        macro = build_macro(today)
+    except fred.MissingApiKey:
+        log.warning("FRED_API_KEY not set; macro not refreshed")
+    except (FetchError, Unavailable) as exc:
+        log.warning("macro not refreshed: %s", exc)
 
-    snapshot = assemble(previous, rates, credit)
+    snapshot = assemble(previous, rates, credit, macro, policy)
     if snapshot is None:
         log.info("no new observations since the last run; leaving %s alone", path)
         return None
@@ -370,10 +575,12 @@ def run(today: date | None = None, out_dir: Path | None = None) -> MarketsSnapsh
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(snapshot.model_dump_json(), encoding="utf-8")
     log.info(
-        "wrote %s (rates as of %s, credit as of %s)",
+        "wrote %s (rates as of %s, credit as of %s, policy as of %s, macro as of %s)",
         path,
         snapshot.rates.as_of if snapshot.rates else "none",
         snapshot.credit.as_of if snapshot.credit else "none",
+        snapshot.policy.as_of if snapshot.policy else "none",
+        snapshot.macro.as_of if snapshot.macro else "none",
     )
     return snapshot
 

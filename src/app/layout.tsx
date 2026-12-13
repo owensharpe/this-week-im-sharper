@@ -1,3 +1,9 @@
+/**
+ * Name: layout.tsx
+ * Author: Owen Sharpe
+ * Description: The root layout. Loads the site fonts and wraps every page in the theme, header, wire strip, and footer.
+ */
+
 import type { Metadata } from "next";
 import { Bodoni_Moda, Libre_Caslon_Text, Geist_Mono } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
@@ -9,20 +15,17 @@ import { Newsprint } from "@/components/newsprint";
 import { getLatestDigest } from "@/lib/digests";
 import "./globals.css";
 
-/** Enough to fill the strip without making one loop take all afternoon. */
+/** enough headlines to fill the strip without a very long loop */
 const WIRE_HEADLINES = 12;
 
-// Display face: headlines and section heads only. Bodoni's hairlines are too
-// fragile for body text, especially on the dark background.
+// display face for headlines only; hairlines too thin for body text
 const bodoni = Bodoni_Moda({
   variable: "--font-bodoni",
   subsets: ["latin"],
   display: "swap",
 });
 
-// Reading face: everything else. Not a variable font, so weights and styles are
-// listed explicitly. Real italics matter here — issues use emphasis in the
-// prose, and a faux-obliqued Caslon looks wrong.
+// reading face; not variable, so list weights and load the real italic
 const libreCaslon = Libre_Caslon_Text({
   variable: "--font-libre-caslon",
   weight: ["400", "700"],
@@ -47,8 +50,7 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  // Read once here rather than per page: the wire is the same on all of them,
-  // and this keeps SiteWire a presentational shell that only picks the route.
+  // read once for every page; keeps SiteWire a presentational shell
   const digest = getLatestDigest();
 
   return (

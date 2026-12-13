@@ -1,3 +1,9 @@
+/**
+ * Name: history-panel.tsx
+ * Author: Owen Sharpe
+ * Description: A daily history chart for up to four series, with range presets, drag to zoom or measure, and an indexed view.
+ */
+
 "use client";
 
 import { useMemo, useState } from "react";
@@ -16,38 +22,34 @@ import { dayToMs, formatDay, signedBp } from "./format";
 import { LineChart, type ChartSeries } from "./line-chart";
 import { INK, MAX_SERIES, SLOTS } from "./palette";
 
-/** The first series is ink (the single-series look); the next three take blue, claret and gold. */
+/** first series in ink (the single-series look), then blue, claret and gold */
 const HISTORY_COLORS = [INK, SLOTS[0], SLOTS[1], SLOTS[2]];
 
 export interface HistoryItem {
   key: string;
   label: string;
   groupStart?: boolean;
-  /** Under the hero figure, e.g. "bp, 10Y minus 2Y". */
+  /** under the hero figure, e.g. "bp, 10Y minus 2Y" */
   unitLabel: string;
-  /** Names the line in the tooltip and CSV. */
+  /** names the line in the tooltip and csv */
   seriesLabel: string;
   dates: string[];
   values: (number | null)[];
-  /** Skip the below-zero wash even when the panel shades (it isn't an inversion). */
+  /** skip the below-zero wash even when the panel shades (not an inversion) */
   noShade?: boolean;
 }
 
 type Mode = "level" | "indexed";
 
-/** What an `extra` control can do to the panel's selection. */
+/** what an `extra` control can do to the panel's selection */
 export interface SelectionApi {
   isOn: (key: string) => boolean;
-  /** Turn a series on if there's room; a no-op when it's on or the panel is full. */
+  /** turn a series on if there's room; no-op when already on or full */
   turnOn: (key: string) => void;
   full: boolean;
 }
 
-/**
- * Daily history for up to four series at once, over any window: a preset,
- * typed dates, or a mouse drag across the chart. One series leads with its
- * value set large; several get a legend with each one's level and change.
- */
+/** one series gets a hero figure; several get a legend of level and change */
 export function HistoryPanel({
   items,
   defaultKeys,
@@ -61,29 +63,32 @@ export function HistoryPanel({
   chipsLabel,
   height = 300,
   extra,
+  image,
 }: {
   items: HistoryItem[];
   defaultKeys: string[];
   defaultRange?: string;
   zero?: boolean;
   shadeBelowZero?: boolean;
-  /** Offer an indexed view, for series whose levels differ by orders of magnitude. */
+  /** offer an indexed view, for series whose levels differ by orders of magnitude */
   indexable?: boolean;
-  /** Measuring shows % change as well as bp (spreads yes; slopes, which cross zero, no). */
+  /** measuring adds % change (spreads yes; slopes, which cross zero, no) */
   measurePercent?: boolean;
-  /** Which direction a measured change shades blue; "neutral" leaves it unshaded. */
+  /** which way a measured change shades blue; "neutral" leaves it unshaded */
   goodWhen?: "up" | "down" | "neutral";
   filePrefix: string;
   chipsLabel: string;
   height?: number;
-  /** Controls set under the chips, e.g. pickers that define a custom series. */
+  /** controls under the chips, e.g. pickers that define a custom series */
   extra?: (api: SelectionApi) => React.ReactNode;
+  // png title, what the lines measure, and the data credit
+  image: { title: string; description: string; source: string };
 }) {
   const slots = useSlots(MAX_SERIES, defaultKeys, 1);
   const [mode, setMode] = useState<Mode>("level");
   const [dragMode, setDragMode] = useState<"zoom" | "measure">("zoom");
 
-  // Each series by date, for lining several up on one axis.
+  // each series by date, for lining several up on one axis
   const byDate = useMemo(
     () =>
       Object.fromEntries(
@@ -104,7 +109,7 @@ export function HistoryPanel({
     item: items.find((it) => it.key === key)!,
     color: HISTORY_COLORS[slot],
   }));
-  // Closes inside the window where at least one picked series has a value.
+  // closes in the window where at least one picked series has a value
   const dates = allDates.filter((d) => {
     const ms = dayToMs(d);
     return ms >= range.from && ms <= range.to && picked.some((p) => byDate[p.item.key]?.get(d) != null);
@@ -138,8 +143,16 @@ export function HistoryPanel({
         filename: `${filePrefix}-${dates[0] ?? "x"}-to-${dates[dates.length - 1] ?? "x"}.csv`,
         rows: [["date", ...lines.map((l) => l.item.seriesLabel)], ...dates.map((d, i) => [d, ...lines.map((l) => l.raw[i])])],
       }}
+      image={{
+        filename: `${filePrefix}-${dates[0] ?? "x"}-to-${dates[dates.length - 1] ?? "x"}`,
+        title: image.title,
+        subtitle: dates.length
+          ? `${image.description}${indexed ? ", indexed to 100 at the start" : ""}. Daily closes, ${since} to ${formatDay(dates[dates.length - 1], "long")}`
+          : image.description,
+        source: image.source,
+      }}
     >
-      <div className="pr-12">
+      <div className="pr-22">
         <ToggleChips
           items={items}
           colors={Object.fromEntries(lines.map((l) => [l.item.key, l.color]))}
@@ -249,7 +262,7 @@ export function HistoryPanel({
   );
 }
 
-/** Spreads read as plain numbers; slopes, which cross zero, keep their sign. */
+/** spreads read as plain numbers; slopes, which cross zero, keep their sign */
 function signedOrPlain(v: number, signed: boolean): string {
   return signed ? signedBp(v) : String(Math.round(v));
 }

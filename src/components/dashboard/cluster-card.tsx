@@ -1,3 +1,9 @@
+/**
+ * Name: cluster-card.tsx
+ * Author: Owen Sharpe
+ * Description: One news cluster on the dashboard: headline, briefing, and source articles, with read and save toggles.
+ */
+
 "use client";
 
 import { useState } from "react";
@@ -45,7 +51,7 @@ export function ClusterCard({
       data-read={isRead}
       className="group relative transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md data-[read=true]:opacity-60 data-[read=true]:hover:opacity-100"
     >
-      {/* Brand accent rail on left, fades in on hover */}
+      {/* brand accent rail, fades in on hover */}
       <span
         aria-hidden
         className="pointer-events-none absolute inset-y-3 left-0 w-0.5 rounded-r bg-brand opacity-0 transition-opacity duration-300 group-hover:opacity-100"

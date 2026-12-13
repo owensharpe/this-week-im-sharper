@@ -1,3 +1,9 @@
+/**
+ * Name: page.tsx
+ * Author: Owen Sharpe
+ * Description: The About page: what the site is, who writes it, and how to get in touch.
+ */
+
 import { Separator } from "@/components/ui/separator";
 import { GitHubIcon, LinkedInIcon, MailIcon } from "@/components/icons";
 import { EMAIL, GITHUB_URL, LINKEDIN_URL } from "@/lib/links";
@@ -12,13 +18,7 @@ const CONTACT_LINKS = [
   { label: "GitHub", href: GITHUB_URL, Icon: GitHubIcon },
 ];
 
-/**
- * Section headings become sideheads in their own left column, which is how a
- * feature spread carries this much width: the block spans the full measure
- * while the prose inside it keeps a column it can be read in. Setting these
- * paragraphs across the whole width instead would run them to around 140
- * characters a line, well past where running text stays comfortable.
- */
+/** heading as a left sidehead keeps prose readable; full width runs ~140 chars/line */
 function Section({
   title,
   children,
@@ -82,7 +82,7 @@ export default function AboutPage() {
         <p>
           Owen Sharpe. I&apos;m currently a Data Science and Mathematics major at Northeastern University.
           I&apos;m interested in how markets, policy, and human behavior intersect, and explaining those
-          intersections without resorting to jargon or hand-waving.
+          intersections without resorting to jargon or gesticulations.
         </p>
       </Section>
 

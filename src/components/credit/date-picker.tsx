@@ -1,15 +1,15 @@
+/**
+ * Name: date-picker.tsx
+ * Author: Owen Sharpe
+ * Description: A date button that opens a month calendar where only days with a market close can be picked, with full keyboard support.
+ */
+
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 
-/**
- * A date button that opens a month calendar, for the Markets tab. Only days
- * with a close can be picked; weekends, holidays and anything outside the
- * data are shown but greyed out. The title flips to a month-and-year view
- * for long jumps. Keyboard: arrows step between closes (up/down by a week),
- * Page Up/Down by a month, Enter picks, Escape closes.
- */
+// only days with a close are pickable; others show greyed out
 
 const WEEKDAYS = ["S", "M", "T", "W", "T", "F", "S"];
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -25,7 +25,7 @@ const label = (s: string) => {
   const { y, m, d } = parts(s);
   return `${MONTHS[m]} ${d}, ${y}`;
 };
-/** Shift an ISO day by whole days, in UTC so nothing drifts across DST. */
+/** shift an iso day by whole days, in utc so nothing drifts across dst */
 const shift = (s: string, days: number) => {
   const { y, m, d } = parts(s);
   return new Date(Date.UTC(y, m, d + days)).toISOString().slice(0, 10);
@@ -33,10 +33,10 @@ const shift = (s: string, days: number) => {
 
 interface Props {
   value: string;
-  /** Every pickable day, ascending (YYYY-MM-DD). */
+  /** every pickable day, ascending (yyyy-mm-dd) */
   days: string[];
   onChange: (day: string) => void;
-  /** Accessible name, e.g. "From". */
+  /** accessible name, e.g. "From" */
   name: string;
 }
 
@@ -71,7 +71,7 @@ export function DatePicker({ value, days, onChange, name }: Props) {
     close();
   };
 
-  // Click outside closes.
+  // click outside closes
   useEffect(() => {
     if (!open) return;
     const onDown = (e: MouseEvent) => {
@@ -81,13 +81,13 @@ export function DatePicker({ value, days, onChange, name }: Props) {
     return () => document.removeEventListener("mousedown", onDown);
   }, [open]);
 
-  // Keep keyboard focus on the cursor day as it moves.
+  // keep keyboard focus on the cursor day as it moves
   useEffect(() => {
     if (!open || view !== "days") return;
     gridRef.current?.querySelector<HTMLButtonElement>(`[data-day="${cursor}"]`)?.focus();
   }, [open, view, cursor, month]);
 
-  /** The nearest pickable day from `from`, stepping `dir` (+1/-1). */
+  /** nearest pickable day from `from`, stepping `dir` (+1/-1) */
   const nearest = (from: string, dir: 1 | -1): string | null => {
     let d = from;
     for (let i = 0; i < 40; i++) {

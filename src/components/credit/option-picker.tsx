@@ -1,14 +1,15 @@
+/**
+ * Name: option-picker.tsx
+ * Author: Owen Sharpe
+ * Description: A small button that opens a grid of grouped choices, used for picking tenors on the Markets page.
+ */
+
 "use client";
 
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
 
-/**
- * A small button that opens a grid of choices, in the Markets panel style.
- * Choices can be grouped, carry a hint (e.g. today's yield) and be disabled.
- * Keyboard: arrows move between enabled choices, Home/End jump to the ends,
- * Enter picks, Escape closes.
- */
+// choices can be grouped, carry a hint (e.g. today's yield), or be disabled
 
 export interface PickerOption {
   value: string;
@@ -28,7 +29,7 @@ export function OptionPicker({
   value: string;
   options: PickerOption[];
   onChange: (value: string) => void;
-  /** Accessible name, e.g. "Short tenor". */
+  /** accessible name, e.g. "Short tenor" */
   name: string;
   columns?: number;
 }) {
@@ -50,7 +51,7 @@ export function OptionPicker({
       if (!rootRef.current?.contains(e.target as Node)) setOpen(false);
     };
     document.addEventListener("mousedown", onDown);
-    // Start on the current choice.
+    // start on the current choice
     listRef.current?.querySelector<HTMLButtonElement>('[aria-selected="true"]')?.focus();
     return () => document.removeEventListener("mousedown", onDown);
   }, [open]);
@@ -111,7 +112,7 @@ export function OptionPicker({
         >
           {groups.map((group) => {
             const inGroup = options.filter((o) => (o.group ?? "") === group);
-            // A short group (the five bills) sits on one row rather than wrapping one over.
+            // a short group (the five bills) fits one row, not wrapping one over
             const cols = inGroup.length <= columns + 1 ? inGroup.length : columns;
             return (
             <div key={group || "all"} className="mb-1.5 last:mb-0">

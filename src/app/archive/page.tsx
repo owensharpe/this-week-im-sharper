@@ -1,3 +1,9 @@
+/**
+ * Name: page.tsx
+ * Author: Owen Sharpe
+ * Description: The Archive page, listing every published issue grouped by year.
+ */
+
 import Link from "next/link";
 import { formatIssueNumber, getAllIssues } from "@/lib/issues";
 import { Badge } from "@/components/ui/badge";

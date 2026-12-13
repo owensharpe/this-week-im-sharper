@@ -1,3 +1,9 @@
+/**
+ * Name: page.tsx
+ * Author: Owen Sharpe
+ * Description: A single newsletter issue, rendered from its markdown file in content/issues.
+ */
+
 import Link from "next/link";
 import {
   formatIssueNumber,
@@ -9,20 +15,8 @@ import { Separator } from "@/components/ui/separator";
 import { IssueImage } from "@/components/issue-image";
 
 /**
- * Sizes the headline so it sets on a single line whatever the title's length.
- *
- * Bodoni Moda averages a shade under 0.5em per character in mixed case, so a
- * title of N characters needs roughly N * 0.5 * fontSize of width. Solving for
- * fontSize against the container gives ~2 * width / N; the 1.85 factor leaves a
- * safety margin for caps- and W-heavy titles. `cqw` resolves against the
- * `@container` on <header>, so this tracks the real column width at any
- * viewport instead of guessing at breakpoints.
- *
- * Clamped to a 3rem ceiling (so short titles don't balloon) and a 1.75rem floor
- * (so long ones stay readable). Deliberately no `white-space: nowrap`: once a
- * title is long enough to hit the floor, forcing one line overflows the card,
- * and wrapping is the better failure. Verified one line through ~50 characters,
- * which covers every title shipped so far.
+ * one line at any width: bodoni ~0.5em/char, 1.85 adds margin; cqw needs <header> @container
+ * no nowrap on purpose: past the 1.75rem floor, wrapping beats overflowing the card
  */
 function headlineStyle(title: string) {
   return { fontSize: `clamp(1.75rem, ${(185 / title.length).toFixed(2)}cqw, 3rem)` };
@@ -55,10 +49,8 @@ export default async function IssuePage({
 
   return (
     <>
-      {/* Extends the paper tint under the sticky header so its translucent
-          background blends instead of banding at the top of the page. Kept
-          outside the animated wrapper, whose transform would otherwise make
-          this "fixed" layer resolve against it rather than the viewport. */}
+      {/* paper tint under the translucent sticky header so the top doesn't band.
+          keep outside the animated wrapper: its transform would break fixed */}
       <div aria-hidden className="fixed inset-0 -z-10 bg-paper" />
       <div className="bg-paper min-h-full animate-fade-up">
       <div className="max-w-4xl mx-auto px-4 py-8 sm:py-12">
@@ -75,17 +67,14 @@ export default async function IssuePage({
               <p className="text-xs font-mono tracking-[0.3em] uppercase text-brand mb-4">
                 Issue No. {formatIssueNumber(issue.number)}
               </p>
-              {/* Headline spans the full column width, above the image, so it
-                  has the whole measure to fit on one line. Size is derived from
-                  the title's length (see headlineStyle) rather than fixed. */}
+              {/* full width above the image so it fits one line; see headlineStyle */}
               <h1
-                className="font-heading font-bold tracking-tight leading-[1.1] mb-4"
+                className="font-heading font-bold tracking-tight [word-spacing:0.1em] leading-[1.1] mb-4"
                 style={headlineStyle(issue.title)}
               >
                 {issue.title}
               </h1>
-              {/* Reversed column on mobile so the image sits full-width above
-                  the text instead of squeezing it into a ~170px column. */}
+              {/* reversed on mobile so the image sits full width above the text */}
               <div className="flex flex-col-reverse sm:flex-row sm:items-start gap-4 sm:gap-6">
                 <div className="flex-1 min-w-0">
                   <p className="text-lg sm:text-xl text-muted-foreground leading-relaxed mb-4">
@@ -129,13 +118,15 @@ export default async function IssuePage({
 
             <div
               className="prose prose-lg dark:prose-invert prose-neutral max-w-none
-                prose-headings:font-heading prose-headings:tracking-tight prose-headings:font-bold
+                prose-headings:font-heading prose-headings:tracking-tight prose-headings:[word-spacing:0.1em] prose-headings:font-bold
                 prose-h2:text-2xl prose-h2:mt-12 prose-h2:mb-4
                 prose-p:leading-relaxed prose-p:text-foreground/90
                 prose-a:text-brand prose-a:no-underline hover:prose-a:underline prose-a:underline-offset-4 prose-a:decoration-1
                 prose-li:text-foreground/90
                 prose-strong:text-foreground
-                prose-blockquote:border-l-brand prose-blockquote:text-muted-foreground"
+                prose-blockquote:border-l-brand prose-blockquote:text-muted-foreground
+                prose-figure:my-10 prose-img:my-0 prose-img:w-full prose-img:rounded-md prose-img:border
+                prose-figcaption:mt-3 prose-figcaption:text-sm prose-figcaption:leading-snug prose-figcaption:text-muted-foreground"
               dangerouslySetInnerHTML={{ __html: issue.contentHtml }}
             />
 

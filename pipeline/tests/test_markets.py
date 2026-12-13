@@ -18,7 +18,28 @@ from sharper_pipeline.markets.analytics import (
 )
 from sharper_pipeline.markets.http import FetchError
 from sharper_pipeline.markets.models import SCHEMA_VERSION, MarketsSnapshot
-from sharper_pipeline.markets.series import MATURITY_BUCKETS, RATING_BUCKETS
+from sharper_pipeline.markets.series import (
+    GLOBAL_SPREADS,
+    MACRO_INDICATORS,
+    MATURITY_BUCKETS,
+    RATING_BUCKETS,
+)
+
+
+_build_macro = build.build_macro
+
+
+@pytest.fixture(autouse=True)
+def _no_macro_pull(monkeypatch):
+    """run() pulls macro every time and checks policy rates; keep tests off
+    the network unless a test swaps in its own."""
+
+    def no_key(today):
+        raise fred.MissingApiKey("FRED_API_KEY is not set")
+
+    monkeypatch.setattr(build, "build_macro", no_key)
+    monkeypatch.setattr(build, "build_policy", no_key)
+    monkeypatch.setattr(build, "policy_latest", no_key)
 
 
 def _daily(start: date, values: list[float]) -> TimeSeries:
@@ -213,6 +234,34 @@ def test_build_credit_skips_a_failed_series(monkeypatch):
     assert next(b for b in credit.buckets if b.key == "HY").oas_bp == pytest.approx(220.0)
 
 
+def test_global_spreads_line_up_on_the_us_dates():
+    # euro high yield starts later; emerging markets never came back
+    euro = _daily(date(2025, 11, 11), [3.0 + i / 100 for i in range(370)])
+    credit = build.credit_from_series(_credit_series(), {}, {}, {}, global_spreads={"EUHY": euro, "EM": None})
+    assert [g.key for g in credit.global_spreads] == [key for key, _, _ in GLOBAL_SPREADS]
+    eu = credit.global_spreads[0]
+    assert eu.oas_bp == pytest.approx(669.0)
+    assert eu.oas_changes_bp["1D"] == pytest.approx(1.0)
+    assert len(eu.oas_history_bp) == len(credit.dates)
+    assert eu.oas_history_bp[:10] == [None] * 10
+    assert eu.oas_history_bp[10] == pytest.approx(300.0)
+    em = next(g for g in credit.global_spreads if g.key == "EM")
+    assert em.oas_bp is None
+    assert em.oas_history_bp == [None] * len(credit.dates)
+
+
+def test_build_credit_pulls_the_global_spreads():
+    asked = []
+
+    def fetch(series_id, start):
+        asked.append(series_id)
+        return _daily(date(2025, 11, 1), [2.0, 2.1, 2.2])
+
+    credit = build.build_credit(date(2026, 11, 12), fetch=fetch)
+    assert {series_id for _, _, series_id in GLOBAL_SPREADS} <= set(asked)
+    assert all(g.oas_bp == pytest.approx(220.0) for g in credit.global_spreads)
+
+
 def test_assemble_keeps_previous_half_when_a_refresh_fails():
     rates = build.rates_from_curves(_nominal_curve(), {})
     credit = build.credit_from_series(_credit_series(), {}, {}, {})
@@ -384,3 +433,145 @@ def test_snapshot_fields_from_weekly_closes():
     assert hy.ytw_pct == hy.ytw_prior_week_pct == 8.0
     assert hy.oas_52w_low_bp == hy.oas_bp
     assert "QTD" in hy.returns_pct
+
+
+# --- macro ------------------------------------------------------------------
+
+
+def _spec(key: str):
+    return next(spec for spec in MACRO_INDICATORS if spec.key == key)
+
+
+def _monthly(start: date, values: list[float]) -> TimeSeries:
+    return TimeSeries.from_pairs((minus_months(start, -i), v) for i, v in enumerate(values))
+
+
+def test_macro_year_over_year_compares_the_same_month():
+    cpi = _monthly(date(2025, 1, 1), [100.0 + i for i in range(14)])
+    figures = build.macro_figures(_spec("CPI"), cpi)
+    assert figures.dates == [date(2026, 1, 1), date(2026, 2, 1)]
+    assert figures.values[0] == pytest.approx(12.0)
+
+
+def test_macro_change_skips_a_missing_month_instead_of_bridging_it():
+    raw = _monthly(date(2025, 8, 1), [100.0, 101.0, 102.0, 103.0])
+    # October never published (a shutdown), so November has no m/m.
+    raw = TimeSeries.from_pairs((d, v) for d, v in zip(raw.dates, raw.values) if d.month != 10)
+    figures = build.macro_figures(_spec("CPI_MOM"), raw)
+    assert figures.dates == [date(2025, 9, 1)]
+    assert figures.values[0] == pytest.approx(1.0)
+
+
+def test_macro_payrolls_are_the_monthly_change_and_claims_scale_to_thousands():
+    payrolls = build.macro_figures(_spec("PAYROLLS"), _monthly(date(2026, 1, 1), [159_000.0, 159_150.0]))
+    assert payrolls.values == [pytest.approx(150.0)]
+    claims = build.macro_figures(_spec("CLAIMS"), TimeSeries.from_pairs([(date(2026, 12, 5), 224_000.0)]))
+    assert claims.values == [pytest.approx(224.0)]
+
+
+def test_macro_from_series_fills_latest_prior_and_year_ago():
+    raw = {"CPIAUCSL": _monthly(date(2014, 1, 1), [100.0 * 1.002 ** i for i in range(155)])}
+    macro = build.macro_from_series(raw, today=date(2026, 12, 13))
+    cpi = next(i for i in macro.indicators if i.key == "CPI")
+    assert cpi.period == "2026-11-01" and macro.as_of == "2026-11-01"
+    assert cpi.latest == pytest.approx(2.43, abs=0.01)
+    assert cpi.prior == pytest.approx(cpi.latest) and cpi.year_ago == pytest.approx(cpi.latest)
+    # History starts at the window, not at the extra year pulled for y/y.
+    assert cpi.dates[0] == "2016-01-01"
+    payrolls = next(i for i in macro.indicators if i.key == "PAYROLLS")
+    assert payrolls.latest is None and payrolls.dates == []
+
+
+def test_macro_with_nothing_at_all_is_unavailable():
+    with pytest.raises(build.Unavailable):
+        build.macro_from_series({}, today=date(2026, 12, 13))
+
+
+def test_build_macro_fetches_shared_series_once_and_skips_failures():
+    calls: list[str] = []
+
+    def fetch(series_id, start):
+        calls.append(series_id)
+        if series_id == "ICSA":
+            raise FetchError("FRED ICSA: HTTP 500 after 3 attempts")
+        return _monthly(date(2015, 1, 1), [100.0 + i for i in range(140)])
+
+    macro = _build_macro(date(2026, 12, 13), fetch=fetch)
+    assert calls.count("CPIAUCSL") == 1
+    assert len(calls) == len({spec.series_id for spec in MACRO_INDICATORS})
+    assert next(i for i in macro.indicators if i.key == "CLAIMS").latest is None
+
+
+def test_assemble_rewrites_on_a_macro_revision_and_keeps_macro_when_it_fails():
+    raw = {"A191RL1Q225SBEA": TimeSeries.from_pairs([(date(2026, 7, 1), 2.8)])}
+    macro = build.macro_from_series(raw, today=date(2026, 12, 13))
+    previous = build.assemble(None, None, build.credit_from_series(_credit_series(), {}, {}, {}), macro)
+    assert build.assemble(previous, None, None, None) is None
+    assert build.assemble(previous, None, None, macro) is None
+    revised = build.macro_from_series(
+        {"A191RL1Q225SBEA": TimeSeries.from_pairs([(date(2026, 7, 1), 3.1)])}, today=date(2026, 12, 13)
+    )
+    snapshot = build.assemble(previous, None, None, revised)
+    assert snapshot is not None and snapshot.macro.indicators[-2].latest == pytest.approx(3.1)
+
+
+# --- policy rates -----------------------------------------------------------
+
+
+def _policy_inputs():
+    days = [date(2026, 12, 1) + timedelta(days=i) for i in range(10)]
+    upper = TimeSeries.from_pairs((d, 4.0 if d < date(2026, 12, 5) else 4.25) for d in days)
+    lower = TimeSeries.from_pairs((d, 3.75 if d < date(2026, 12, 5) else 4.0) for d in days)
+    business = [d for d in days if d.weekday() < 5]
+    effr = TimeSeries.from_pairs((d, 3.89 if d < date(2026, 12, 5) else 4.14) for d in business)
+    sofr = TimeSeries.from_pairs((d, 3.91) for d in business[2:])
+    return upper, lower, effr, sofr
+
+
+def test_policy_keeps_only_range_moves_and_aligns_rates():
+    policy = build.policy_from_series(*_policy_inputs())
+    assert [(m.date, m.lower_pct, m.upper_pct) for m in policy.moves] == [
+        ("2026-12-01", 3.75, 4.0),
+        ("2026-12-05", 4.0, 4.25),
+    ]
+    assert (policy.target_lower_pct, policy.target_upper_pct) == (4.0, 4.25)
+    assert policy.as_of == policy.dates[-1] == "2026-12-10"
+    # SOFR starts later than EFFR; the early days are null, not dropped.
+    assert policy.sofr_pct[:2] == [None, None] and policy.effr_pct[0] == 3.89
+
+
+def test_policy_window_opens_with_the_range_already_in_force():
+    upper, lower, effr, sofr = _policy_inputs()
+    late = TimeSeries.from_pairs((d, v) for d, v in zip(effr.dates, effr.values) if d >= date(2026, 12, 7))
+    policy = build.policy_from_series(upper, lower, late, None)
+    assert [m.date for m in policy.moves] == ["2026-12-05"]
+
+
+def test_policy_without_the_range_is_unavailable():
+    _, lower, effr, sofr = _policy_inputs()
+    with pytest.raises(build.Unavailable):
+        build.policy_from_series(None, lower, effr, sofr)
+
+
+def test_run_pulls_policy_only_when_effr_moved(tmp_path, monkeypatch):
+    snapshot = _seed(tmp_path)
+    policy = build.policy_from_series(*_policy_inputs())
+    (tmp_path / "latest.json").write_text(
+        snapshot.model_copy(update={"policy": policy}).model_dump_json(), encoding="utf-8"
+    )
+    _sources(monkeypatch, snapshot)
+    _record_pulls(monkeypatch, snapshot)
+    pulls: list[str] = []
+
+    def pull(today):
+        pulls.append("policy")
+        return policy.model_copy(update={"as_of": "2099-01-01"})
+
+    monkeypatch.setattr(build, "build_policy", pull)
+    monkeypatch.setattr(build, "policy_latest", lambda today: date.fromisoformat(policy.as_of))
+    assert build.run(today=date(2026, 12, 13), out_dir=tmp_path) is None
+    assert pulls == []
+    monkeypatch.setattr(build, "policy_latest", lambda today: date(2026, 12, 11))
+    written = build.run(today=date(2026, 12, 13), out_dir=tmp_path)
+    assert pulls == ["policy"] and written.policy.as_of == "2099-01-01"
+    assert written.credit == snapshot.credit

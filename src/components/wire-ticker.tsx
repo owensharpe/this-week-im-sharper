@@ -1,15 +1,12 @@
+/**
+ * Name: wire-ticker.tsx
+ * Author: Owen Sharpe
+ * Description: The scrolling strip of today's digest headlines, done in pure CSS.
+ */
+
 import Link from "next/link";
 
-/**
- * The wire strip under the masthead: today's real cluster headlines, scrolling.
- *
- * The track holds the list twice and travels exactly -50%, which is what makes
- * the loop seamless without measuring anything. `aria-hidden` on the duplicate
- * keeps a screen reader from reading the same headlines through a second time.
- *
- * Pure CSS, so it costs no JavaScript; hovering pauses it, and with reduced
- * motion it stops moving and becomes a normal horizontally scrollable strip.
- */
+/** list rendered twice; track moves exactly -50% for a seamless loop */
 export function WireTicker({
   headlines,
   date,
@@ -34,8 +31,7 @@ export function WireTicker({
 
   return (
     <div className="wire-strip group relative flex items-stretch overflow-hidden border-b border-border">
-      {/* Sits above the track and carries the page background, so headlines
-          disappear under the label instead of colliding with it. */}
+      {/* opaque and above the track, so headlines slide under the label */}
       <Link
         href="/dashboard"
         className="relative z-10 shrink-0 border-r border-border bg-background px-3 py-2 font-mono text-[10px] uppercase tracking-[0.2em] text-brand transition-colors hover:bg-brand hover:text-brand-foreground"

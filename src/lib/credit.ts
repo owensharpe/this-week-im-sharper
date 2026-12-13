@@ -1,15 +1,14 @@
+/**
+ * Name: credit.ts
+ * Author: Owen Sharpe
+ * Description: Types for content/credit/latest.json from the markets job, and the loader that reads it at build time.
+ */
+
 import fs from "fs";
 import path from "path";
 
-/**
- * content/credit/latest.json, written by the markets job in
- * pipeline/src/sharper_pipeline/markets. The Python models there are the
- * source of truth for this shape.
- *
- * Units ride in the names: `_pct` is percent (4.25 means 4.25%), `_bp` is
- * basis points. `yields` arrays line up with their curve's `tenors`;
- * `oas_history_bp` lines up with `Credit.dates`. Null is a missing print.
- */
+/** shape owned by the python models in pipeline/src/sharper_pipeline/markets.
+ *  `_pct` is percent, `_bp` basis points; arrays align with `tenors` / `dates`; null is a missing print */
 
 export interface CurveComparison {
   key: string;
@@ -62,8 +61,7 @@ export interface CreditBucket {
   yield_pct: number | null;
   yield_changes_bp: Record<string, number | null>;
   returns_pct: Record<string, number | null>;
-  // Weekly snapshot (schema 2+). "Prior week" is the previous week's last
-  // close; ranges are trailing 52 weeks.
+  // weekly snapshot, schema 2+. prior week is last week's close; ranges trail 52 weeks
   oas_prior_week_bp?: number | null;
   oas_52w_low_bp?: number | null;
   oas_52w_high_bp?: number | null;
@@ -71,7 +69,7 @@ export interface CreditBucket {
   ytw_prior_week_pct?: number | null;
   ytw_52w_low_pct?: number | null;
   ytw_52w_high_pct?: number | null;
-  /** One per `Credit.weeks`, newest first. */
+  /** one per `Credit.weeks`, newest first */
   weekly_returns_pct?: (number | null)[];
 }
 
@@ -82,9 +80,18 @@ export interface MaturityBucket {
   comparisons_bp: Record<string, number | null>;
 }
 
+/** an ICE BofA index outside the US, one value per `Credit.dates` */
+export interface GlobalSpread {
+  key: string;
+  label: string;
+  oas_bp: number | null;
+  oas_changes_bp: Record<string, number | null>;
+  oas_history_bp: (number | null)[];
+}
+
 export interface WeekEnd {
   date: string;
-  /** The week isn't over yet, so its return is week-to-date. */
+  /** week isn't over yet, so its return is week-to-date */
   partial: boolean;
 }
 
@@ -94,8 +101,56 @@ export interface Credit {
   dates: string[];
   buckets: CreditBucket[];
   maturity: MaturityBucket[];
+  global_spreads?: GlobalSpread[];
   weeks?: WeekEnd[];
   prior_week_end?: string | null;
+}
+
+export interface PolicyMove {
+  /** first day the range applied */
+  date: string;
+  lower_pct: number;
+  upper_pct: number;
+}
+
+/** fed target range and overnight rates; `moves` opens with the range in force when `dates` begin */
+export interface Policy {
+  as_of: string;
+  target_lower_pct: number;
+  target_upper_pct: number;
+  moves: PolicyMove[];
+  dates: string[];
+  effr_pct: (number | null)[];
+  /** null before sofr began in april 2018 */
+  sofr_pct: (number | null)[];
+}
+
+/** one headline figure, e.g. cpi y/y; `dates` start each period (week end for weekly) */
+export interface MacroIndicator {
+  key: string;
+  label: string;
+  group: "Inflation" | "Labor" | "Growth";
+  /** how it's quoted, e.g. "y/y"; empty for a plain level */
+  measure: string;
+  transform: "yoy" | "mom" | "diff" | "level";
+  /** "pct" is percent, "k" thousands */
+  unit: "pct" | "k";
+  frequency: "weekly" | "monthly" | "quarterly";
+  source: string;
+  series_id: string;
+  period: string | null;
+  latest: number | null;
+  /** the previous period, null when it wasn't published */
+  prior: number | null;
+  year_ago: number | null;
+  dates: string[];
+  values: number[];
+}
+
+export interface Macro {
+  /** newest period across indicators */
+  as_of: string;
+  indicators: MacroIndicator[];
 }
 
 export interface Source {
@@ -109,12 +164,15 @@ export interface MarketsSnapshot {
   generated_at: string;
   rates: Rates | null;
   credit: Credit | null;
+  // schema 4+
+  macro?: Macro | null;
+  policy?: Policy | null;
   sources: Source[];
 }
 
 const snapshotFile = path.join(process.cwd(), "content/credit/latest.json");
 
-/** The latest snapshot, or null before the markets job has ever run. */
+/** latest snapshot, or null before the markets job has ever run */
 export function getMarketsSnapshot(): MarketsSnapshot | null {
   try {
     return JSON.parse(fs.readFileSync(snapshotFile, "utf8")) as MarketsSnapshot;

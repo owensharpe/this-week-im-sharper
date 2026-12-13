@@ -1,6 +1,7 @@
 /**
- * Starts the daily digest workflow on GitHub. Vercel Cron calls this once a
- * day (see vercel.json); the workflow's own schedule is only a fallback.
+ * Name: route.ts
+ * Author: Owen Sharpe
+ * Description: Cron endpoint that starts the daily digest workflow on GitHub. Vercel Cron calls it once a day; the workflow's own schedule is only a fallback.
  */
 
 import { dispatchWorkflow } from "@/lib/dispatch-workflow";

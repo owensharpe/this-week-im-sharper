@@ -1,3 +1,9 @@
+/**
+ * Name: day-view.tsx
+ * Author: Owen Sharpe
+ * Description: One day of the digest dashboard: the calendar, tag filters, and that day's clusters.
+ */
+
 "use client";
 
 import Link from "next/link";
@@ -26,7 +32,7 @@ export function DayView({ digest, availableDates, activeDate, allTags }: Props) 
   const { saved, isSaved, toggleSave } = useSavedClusters();
   const [activeTag, setActiveTag] = useState<string>(ALL_VIEW);
 
-  // Reset the topic filter when the day changes.
+  // reset the topic filter when the day changes
   useEffect(() => {
     setActiveTag(ALL_VIEW);
   }, [activeDate]);
@@ -40,15 +46,7 @@ export function DayView({ digest, availableDates, activeDate, allTags }: Props) 
     return clusters.filter((c) => c.tags.includes(activeTag));
   }, [digest, activeTag]);
 
-  /**
-   * Articles and distinct sources behind whatever is on screen right now.
-   *
-   * Counted from the clusters rather than read off the digest, because the
-   * digest's own article_count and source_count describe the day's entire
-   * crawl, most of which never renders — only LLM-written briefings do. Both
-   * figures get shown, so the filtered one never reads as a contradiction of
-   * the crawl total the front page reports for the same day.
-   */
+  /** counted from shown clusters; the digest's counts cover the whole crawl */
   const shownStats = useMemo(() => {
     const sources = new Set<string>();
     let articles = 0;
@@ -92,9 +90,7 @@ export function DayView({ digest, availableDates, activeDate, allTags }: Props) 
         <EmptyState />
       ) : (
         <div className="flex flex-col lg:flex-row lg:gap-10">
-          {/* A proper left rail rather than a lone calendar: the filter and the
-              day's counts live here too, which keeps the reading column to just
-              the briefings. Width is pinned so the calendar doesn't set it. */}
+          {/* rail holds calendar, filter, counts; width pinned so the calendar can't set it */}
           <aside className="mb-8 lg:mb-0 lg:w-56 lg:shrink-0">
             <div className="lg:sticky lg:top-24 space-y-6">
               <CalendarPicker
@@ -134,8 +130,7 @@ export function DayView({ digest, availableDates, activeDate, allTags }: Props) 
           <div className="flex-1 min-w-0">
             {visibleClusters.length === 0 ? (
               <p className="text-sm text-muted-foreground py-12 text-center">
-                {/* The day view only renders synthesized briefings, so an empty
-                    "all" view means the run produced none, not a bad filter. */}
+                {/* only briefings render, so an empty "all" means the run made none */}
                 {activeTag === ALL_VIEW
                   ? "No briefings for this day."
                   : "No clusters match this filter."}
@@ -184,20 +179,13 @@ function EmptyState() {
 
 interface StatRow {
   label: string;
-  /** What the current filter leaves on screen. */
+  /** what the current filter leaves on screen */
   shown: number;
-  /** The day's whole crawl, which the filter never changes. */
+  /** the day's whole crawl, unaffected by the filter */
   total: number;
 }
 
-/**
- * What the pipeline did today, against what you are currently looking at.
- *
- * Each row reads "shown / total", so picking a topic moves the first number
- * while the second stays put as the denominator. Runs as a row on a phone,
- * where the rail sits above the briefings and vertical space is the scarce
- * thing, and as a list once it becomes a real column.
- */
+/** "shown / total" rows; a row on phones to save height, a list in the rail */
 function DayStats({
   rows,
   savedCount,

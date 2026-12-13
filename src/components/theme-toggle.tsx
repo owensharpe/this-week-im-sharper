@@ -1,3 +1,9 @@
+/**
+ * Name: theme-toggle.tsx
+ * Author: Owen Sharpe
+ * Description: The sun and moon button that switches between light and dark themes.
+ */
+
 "use client";
 
 import { useTheme } from "./theme-provider";

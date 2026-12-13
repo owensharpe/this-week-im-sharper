@@ -3,6 +3,7 @@
 Units are in the field names: `_pct` is percent (4.25 means 4.25%), `_bp` is
 basis points. Arrays named `yields` line up with their curve's `tenors`, and
 `oas_history_bp` lines up with `Credit.dates`. Null means no observation.
+Macro figures are in their `unit`: "pct" is percent, "k" thousands.
 """
 
 from __future__ import annotations
@@ -14,7 +15,7 @@ from pydantic import BaseModel, Field
 
 # Bump when the shape changes, so the next run rewrites the file even if no
 # new observations have arrived.
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 
 
 class Comparison(BaseModel):
@@ -96,6 +97,17 @@ class MaturityBucket(BaseModel):
     comparisons_bp: dict[str, Optional[float]] = Field(default_factory=dict)
 
 
+class GlobalSpread(BaseModel):
+    key: str
+    label: str
+    oas_bp: Optional[float] = None
+    oas_changes_bp: dict[str, Optional[float]] = Field(default_factory=dict)
+    oas_history_bp: list[Optional[float]] = Field(
+        default_factory=list,
+        description="One per Credit.dates, like the US buckets.",
+    )
+
+
 class WeekEnd(BaseModel):
     date: str
     partial: bool = Field(
@@ -110,8 +122,55 @@ class Credit(BaseModel):
     dates: list[str]
     buckets: list[CreditBucket]
     maturity: list[MaturityBucket]
+    global_spreads: list[GlobalSpread] = Field(default_factory=list)
     weeks: list[WeekEnd] = Field(default_factory=list)
     prior_week_end: Optional[str] = None
+
+
+class MacroIndicator(BaseModel):
+    """One headline figure, e.g. CPI y/y. `dates` are the start of each
+    period (the week's end for weekly series), as FRED dates them."""
+
+    key: str
+    label: str
+    group: Literal["Inflation", "Labor", "Growth"]
+    measure: str
+    transform: Literal["yoy", "mom", "diff", "level"]
+    unit: Literal["pct", "k"]
+    frequency: Literal["weekly", "monthly", "quarterly"]
+    source: str
+    series_id: str
+    period: Optional[str] = None
+    latest: Optional[float] = None
+    prior: Optional[float] = Field(default=None, description="The previous period.")
+    year_ago: Optional[float] = None
+    dates: list[str] = Field(default_factory=list)
+    values: list[float] = Field(default_factory=list)
+
+
+class Macro(BaseModel):
+    as_of: str = Field(description="The newest period across all indicators.")
+    indicators: list[MacroIndicator]
+
+
+class PolicyMove(BaseModel):
+    date: str = Field(description="First day the range applied.")
+    lower_pct: float
+    upper_pct: float
+
+
+class Policy(BaseModel):
+    """The Fed's target range and two overnight rates. `moves` opens with the
+    range in force at the start of `dates`, then lists each change. EFFR and
+    SOFR line up with `dates`; SOFR is null before April 2018."""
+
+    as_of: str
+    target_lower_pct: float
+    target_upper_pct: float
+    moves: list[PolicyMove]
+    dates: list[str]
+    effr_pct: list[Optional[float]]
+    sofr_pct: list[Optional[float]]
 
 
 class Source(BaseModel):
@@ -125,4 +184,6 @@ class MarketsSnapshot(BaseModel):
     generated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     rates: Optional[Rates] = None
     credit: Optional[Credit] = None
+    macro: Optional[Macro] = None
+    policy: Optional[Policy] = None
     sources: list[Source] = Field(default_factory=list)

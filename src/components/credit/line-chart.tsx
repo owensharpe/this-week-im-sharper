@@ -1,3 +1,9 @@
+/**
+ * Name: line-chart.tsx
+ * Author: Owen Sharpe
+ * Description: The thin-line SVG chart behind every Markets graph, with a crosshair tooltip, drag to zoom, and drag to measure.
+ */
+
 "use client";
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
@@ -10,7 +16,7 @@ export interface ChartSeries {
   label: string;
   values: (number | null)[];
   color: string;
-  /** Drawn on top. The series the chart is about. */
+  /** drawn on top; the series the chart is about */
   strong?: boolean;
   width?: number;
 }
@@ -18,46 +24,60 @@ export interface ChartSeries {
 export interface Tick {
   x: number;
   label: string;
-  /** Dropped before any major tick when labels would collide. */
+  /** dropped before any major tick when labels would collide */
   minor?: boolean;
 }
 
-export type Unit = "pct" | "bp" | "index";
+export type Unit = "pct" | "bp" | "index" | "k";
 
 interface Props {
-  /** Ascending positions: UTC timestamps for time charts, anything for others. */
+  /** ascending positions: utc timestamps for time charts, anything for others */
   x: number[];
-  /** Tooltip heading per point. Time charts can leave it out. */
+  /** tooltip heading per point; time charts can leave it out */
   labels?: string[];
-  /** Leave out on time charts for evenly spaced dates pinned to both ends. */
+  /** omit on time charts for evenly spaced dates pinned to both ends */
   ticks?: Tick[];
   series: ChartSeries[];
   unit: Unit;
   height?: number;
-  /** Keep zero in the domain and draw it as the baseline. */
+  /** keep zero in the domain and draw it as the baseline */
   zero?: boolean;
-  /** Wash the area between the first series and zero where it's negative. */
+  /** wash the area between the first series and zero where it's negative */
   shadeBelowZero?: boolean;
-  /** Fill between two series, e.g. nominal and real yields. */
-  band?: { upper: string; lower: string; color: string };
+  /** fill between two series, e.g. nominal and real yields */
+  /** shade between two series (by key) or two value arrays aligned with x */
+  band?: {
+    upper: string | (number | null)[];
+    lower: string | (number | null)[];
+    color: string;
+    label?: string;
+    /** draw as steps between points, for levels that jump (a policy range) */
+    step?: boolean;
+  };
   dots?: boolean;
-  /** Text set above the highest point at each index. Use sparingly. */
+  /** text above the highest point at each index; use sparingly */
   pointLabels?: { index: number; text: string }[];
-  /** A tooltip row for series `a` minus series `b`, in bp. */
+  /** a tooltip row for series `a` minus series `b`, in bp */
   difference?: { a: string; b: string; label: string };
-  /** Pin the y domain (e.g. while scrubbing, so the axis holds still). */
+  /** pin the y domain (e.g. while scrubbing, so the axis holds still) */
   domain?: [number, number];
   minTickGap?: number;
-  /** "left": a labelled axis. "right": quiet labels in a narrow right gutter. */
+  /** join a line across missing points instead of breaking it (monthly data with a skipped release) */
+  bridgeGaps?: boolean;
+  /** time ticks sit on data points and read as months, for monthly or sparser data */
+  monthTicks?: boolean;
+  /** "left": a labelled axis; "right": quiet labels in a narrow right gutter */
   yAxis?: "left" | "right";
   xTitle?: string;
   yTitle?: string;
-  /** Drag across the plot with a mouse to pick a range (time charts). */
+  /** mouse drag across the plot picks a range (time charts) */
   onBrush?: (from: number, to: number) => void;
-  /** What a drag does: zoom (calls onBrush) or measure the change. Shift flips it. */
+  /** what a drag does: zoom (calls onBrush) or measure; shift flips it */
   dragMode?: "zoom" | "measure";
-  /** Turns measuring on. `percent` adds % change; `goodWhen` picks which way shades blue. */
+  /** turns measuring on; `percent` adds % change, `goodWhen` picks which way shades blue */
   measure?: { percent: boolean; goodWhen: "up" | "down" | "neutral" };
+  /** tooltip value text, when the unit's default isn't right */
+  format?: (v: number) => string;
   ariaLabel: string;
 }
 
@@ -74,10 +94,7 @@ export function shortDate(ms: number, withDay: boolean): string {
     : `${MONTHS[d.getUTCMonth()]} '${yy}`;
 }
 
-/**
- * Round-numbered y ticks: the smallest step of 1, 2, 2.5 or 5 (times a power
- * of ten) that covers the data with gridlines at least ~34px apart.
- */
+/** round y ticks: smallest 1/2/2.5/5 step with gridlines ~34px apart */
 function yScale(values: number[], zero: boolean, plotH: number, pinned?: [number, number]) {
   let lo = pinned ? pinned[0] : Math.min(...values);
   let hi = pinned ? pinned[1] : Math.max(...values);
@@ -109,7 +126,7 @@ function yScale(values: number[], zero: boolean, plotH: number, pinned?: [number
   return { min, max, ticks, decimals };
 }
 
-/** Width of the wrapper, so the SVG draws at 1:1 and its text never scales. */
+/** wrapper width, so the svg draws at 1:1 and its text never scales */
 function useWidth(initial: number) {
   const ref = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(initial);
@@ -125,7 +142,7 @@ function useWidth(initial: number) {
   return [ref, width] as const;
 }
 
-/** Labels drawn over lines get a halo in the panel colour, so they stay legible. */
+/** halo in the panel colour keeps labels over lines legible */
 const HALO = {
   stroke: "var(--viz-panel)",
   strokeWidth: 4,
@@ -139,13 +156,11 @@ export function formatValue(v: number | null | undefined, unit: Unit): string {
   if (v == null) return "–";
   if (unit === "pct") return pct(v);
   if (unit === "bp") return `${Math.round(v)} bp`;
+  if (unit === "k") return `${Math.round(v).toLocaleString("en-US")}k`;
   return v.toFixed(1);
 }
 
-/**
- * A thin-line SVG chart with a crosshair tooltip. One y axis only; two
- * measures on different scales are drawn as two charts, or indexed.
- */
+/** thin-line svg chart; one y axis, so mixed scales need two charts or indexing */
 export function LineChart({
   x,
   labels,
@@ -161,28 +176,29 @@ export function LineChart({
   difference,
   domain,
   minTickGap = 44,
+  bridgeGaps = false,
+  monthTicks = false,
   yAxis = "left",
   xTitle,
   yTitle,
   onBrush,
   dragMode = "zoom",
   measure,
+  format,
   ariaLabel,
 }: Props) {
   const [ref, width] = useWidth(600);
   const [active, setActive] = useState<number | null>(null);
   const [drag, setDrag] = useState<{ from: number; to: number; mode: DragMode } | null>(null);
-  // The live drag, for event handlers: state lags a render behind, and a move
-  // event landing between release and re-render must not restart the drag.
+  // live drag for handlers; state lags a render and must not restart the drag
   const dragRef = useRef<{ from: number; to: number; mode: DragMode } | null>(null);
-  // A finished measurement, in data units so it survives a resize. It stays
-  // up until the next click on the chart or Escape.
+  // finished measurement, in data units to survive resize; click or escape clears
   const [measured, setMeasured] = useState<{ from: number; to: number } | null>(null);
   const clipId = useId().replace(/:/g, "");
 
   const margin = {
     top: pointLabels?.length ? 24 : 12,
-    // The right gutter keeps the labels clear of the line's latest point.
+    // right gutter keeps the labels clear of the line's latest point
     right: yAxis === "right" ? 38 : 14,
     bottom: xTitle ? 44 : 24,
     left: yAxis === "right" ? 2 : yTitle ? 58 : 42,
@@ -191,9 +207,11 @@ export function LineChart({
   const plotH = height - margin.top - margin.bottom;
 
   const y = useMemo(() => {
-    const all = series.flatMap((s) => s.values.filter((v): v is number => v != null));
+    // a band given as arrays isn't a series, but still has to fit the axis
+    const bandArrays = [band?.upper, band?.lower].filter((b): b is (number | null)[] => Array.isArray(b));
+    const all = [...series.map((s) => s.values), ...bandArrays].flatMap((vs) => vs.filter((v): v is number => v != null));
     return yScale(all.length ? all : [0], zero, plotH, domain);
-  }, [series, zero, domain, plotH]);
+  }, [series, zero, domain, plotH, band]);
 
   const x0 = x[0] ?? 0;
   const x1 = x[x.length - 1] ?? 1;
@@ -206,7 +224,7 @@ export function LineChart({
     let pen = false;
     values.forEach((v, i) => {
       if (v == null) {
-        pen = false;
+        if (!bridgeGaps) pen = false;
         return;
       }
       d += `${pen ? "L" : "M"}${px(x[i]).toFixed(1)},${py(v).toFixed(1)}`;
@@ -215,7 +233,7 @@ export function LineChart({
     return d;
   }
 
-  /** Closed shape between a series and zero, for the negative wash. */
+  /** closed shape between a series and zero, for the negative wash */
   function zeroArea(values: (number | null)[]): string {
     const base = py(0).toFixed(1);
     let d = "";
@@ -239,18 +257,30 @@ export function LineChart({
   }
 
   function bandPath(): string {
-    const upper = series.find((s) => s.key === band?.upper)?.values;
-    const lower = series.find((s) => s.key === band?.lower)?.values;
+    const side = (b?: string | (number | null)[]) => (Array.isArray(b) ? b : series.find((s) => s.key === b)?.values);
+    const upper = side(band?.upper);
+    const lower = side(band?.lower);
     if (!upper || !lower) return "";
     const idx = x.map((_, i) => i).filter((i) => upper[i] != null && lower[i] != null);
     if (idx.length < 2) return "";
-    const top = idx.map((i, k) => `${k ? "L" : "M"}${px(x[i]).toFixed(1)},${py(upper[i]!).toFixed(1)}`);
-    const bottom = [...idx].reverse().map((i) => `L${px(x[i]).toFixed(1)},${py(lower[i]!).toFixed(1)}`);
+    const pt = (i: number, v: number) => `${px(x[i]).toFixed(1)},${py(v).toFixed(1)}`;
+    if (band?.step) {
+      // each value holds for half a step either side of its point, so the last day still has width
+      const at = (h: number, v: number) => `${h.toFixed(1)},${py(v).toFixed(1)}`;
+      const mid = (k: number) => (px(x[idx[k - 1]]) + px(x[idx[k]])) / 2;
+      const n = idx.length - 1;
+      let d = `M${pt(idx[0], upper[idx[0]]!)}`;
+      for (let k = 1; k <= n; k++) d += `L${at(mid(k), upper[idx[k - 1]]!)}L${at(mid(k), upper[idx[k]]!)}`;
+      d += `L${pt(idx[n], upper[idx[n]]!)}L${pt(idx[n], lower[idx[n]]!)}`;
+      for (let k = n; k >= 1; k--) d += `L${at(mid(k), lower[idx[k]]!)}L${at(mid(k), lower[idx[k - 1]]!)}`;
+      return `${d}L${pt(idx[0], lower[idx[0]]!)}Z`;
+    }
+    const top = idx.map((i, k) => `${k ? "L" : "M"}${pt(i, upper[i]!)}`);
+    const bottom = [...idx].reverse().map((i) => `L${pt(i, lower[i]!)}`);
     return `${top.join("")}${bottom.join("")}Z`;
   }
 
-  // Explicit ticks are thinned majors-first; time charts get evenly spaced
-  // dates with the first and last pinned to the plot's edges.
+  // explicit ticks thin majors-first; time charts get even dates pinned to edges
   let placed: Placed[];
   if (ticks) {
     const kept: Placed[] = [];
@@ -265,19 +295,18 @@ export function LineChart({
     placed = kept.sort((a, b) => a.at - b.at);
   } else {
     const count = plotW < 420 ? 3 : 5;
-    const withDay = x1 - x0 < 730 * DAY;
-    placed = Array.from({ length: count }, (_, k): Placed => {
-      const v = x0 + ((x1 - x0) * k) / (count - 1);
-      return {
-        label: shortDate(v, withDay),
-        at: px(v),
-        anchor: k === 0 ? "start" : k === count - 1 ? "end" : "middle",
-      };
-    });
+    const withDay = !monthTicks && x1 - x0 < 730 * DAY;
+    // month ticks snap to the closest data point, so a label never sits between periods
+    const snap = (v: number) => (monthTicks && x.length ? x.reduce((a, b) => (Math.abs(b - v) < Math.abs(a - v) ? b : a)) : v);
+    const values = [...new Set(Array.from({ length: count }, (_, k) => snap(x0 + ((x1 - x0) * k) / (count - 1))))];
+    placed = values.map((v, k): Placed => ({
+      label: shortDate(v, withDay),
+      at: px(v),
+      anchor: k === 0 ? "start" : k === values.length - 1 ? "end" : "middle",
+    }));
   }
 
-  /** Pointer position in chart units, held inside the plot so a drag that
-   * runs past either edge stops at that edge. */
+  /** pointer x in chart units, clamped so a drag past an edge stops there */
   function plotX(clientX: number, rect: DOMRect) {
     const at = ((clientX - rect.left) / rect.width) * width;
     return Math.min(width - margin.right, Math.max(margin.left, at));
@@ -296,7 +325,11 @@ export function LineChart({
   }
 
   const tickFmt = (v: number) =>
-    unit === "pct" ? `${v.toFixed(y.decimals)}%` : v.toFixed(y.decimals);
+    unit === "pct"
+      ? `${v.toFixed(y.decimals)}%`
+      : unit === "k"
+        ? `${Number(v.toFixed(y.decimals)).toLocaleString("en-US")}k`
+        : v.toFixed(y.decimals);
   const heading = (i: number) => labels?.[i] ?? shortDate(x[i], true);
   const topAt = (i: number) =>
     Math.min(...series.map((s) => s.values[i]).filter((v): v is number => v != null).map(py));
@@ -307,8 +340,7 @@ export function LineChart({
   const lines = [...series].sort((a, b) => Number(Boolean(a.strong)) - Number(Boolean(b.strong)));
   const dragging = drag && Math.abs(drag.to - drag.from) > 6;
   const brushing = dragging && drag?.mode === "zoom";
-  // The stretch being measured: live while dragging, then pinned. Pixel ends
-  // snap to the nearest close.
+  // measured stretch: live while dragging, then pinned; ends snap to nearest close
   let sel: { ia: number; ib: number } | null = null;
   if (dragging && drag?.mode === "measure") {
     const ia = nearest(Math.min(drag.from, drag.to));
@@ -332,13 +364,19 @@ export function LineChart({
         role="img"
         aria-label={ariaLabel}
         tabIndex={0}
+        // read by the png export
+        data-chart=""
+        data-legend={JSON.stringify([
+          ...series.map((s) => ({ label: s.label, color: s.color })),
+          ...(band?.label ? [{ label: band.label, color: band.color, opacity: 0.45 }] : []),
+        ])}
         onPointerDown={(e) => {
           if (e.button !== 0) return;
-          // Shift does whichever the panel isn't set to.
+          // shift does whichever the panel isn't set to
           let mode: DragMode = e.shiftKey ? (dragMode === "zoom" ? "measure" : "zoom") : dragMode;
           if (mode === "zoom" && !onBrush) mode = "measure";
           if (mode === "measure" && !measure) mode = "zoom";
-          // Zooming is mouse-only (a finger drag scrubs the tooltip); measuring works with touch too.
+          // zoom is mouse-only (a finger drag scrubs the tooltip); measure works on touch
           if ((mode === "zoom" && (!onBrush || e.pointerType !== "mouse")) || (mode === "measure" && !measure)) return;
           const at = plotX(e.clientX, e.currentTarget.getBoundingClientRect());
           e.currentTarget.setPointerCapture(e.pointerId);
@@ -359,7 +397,7 @@ export function LineChart({
           setDrag(null);
           if (!d) return;
           if (Math.abs(d.to - d.from) <= 6) {
-            // A click, not a drag: clears any measurement.
+            // a click, not a drag: clears any measurement
             setMeasured(null);
             return;
           }
@@ -554,7 +592,9 @@ export function LineChart({
             <p key={s.key} className="flex items-center gap-2">
               <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: s.color }} />
               <span style={{ color: muted }}>{s.label}</span>
-              <span className="ml-auto pl-3 font-mono tabular-nums">{formatValue(s.values[active], unit)}</span>
+              <span className="ml-auto pl-3 font-mono tabular-nums">
+                {format && s.values[active] != null ? format(s.values[active]) : formatValue(s.values[active], unit)}
+              </span>
             </p>
           ))}
           {difference && (
@@ -576,11 +616,7 @@ export function LineChart({
   );
 }
 
-/**
- * The readout for a measured stretch: the two dates, how long between them,
- * and each series' start, end and change. Spread changes are shaded by
- * whether they're good or bad for a bondholder; slopes stay neutral.
- */
+/** measured stretch readout; changes shade good/bad for a bondholder, slopes neutral */
 function MeasureCard({
   sel,
   x,
@@ -622,7 +658,12 @@ function MeasureCard({
               {value(a)} → {value(b)}
             </span>
             <span className="rounded px-1 font-mono tabular-nums" style={shade}>
-              {unit === "index" ? `${change >= 0 ? "+" : "−"}${Math.abs(change).toFixed(1)}` : `${signedBp(change)} bp`}
+              {unit === "index"
+                ? `${change >= 0 ? "+" : "−"}${Math.abs(change).toFixed(1)}`
+                : unit === "k"
+                  ? `${change >= 0 ? "+" : "−"}${Math.round(Math.abs(change)).toLocaleString("en-US")}k`
+                  : // percent values move in hundredths, so scale to bp before rounding
+                    `${signedBp(unit === "pct" ? change * 100 : change)} bp`}
               {measure.percent && a > 0 && b > 0 && (
                 <span className="ml-1.5">
                   {change >= 0 ? "+" : "−"}

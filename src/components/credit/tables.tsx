@@ -1,14 +1,17 @@
+/**
+ * Name: tables.tsx
+ * Author: Owen Sharpe
+ * Description: Server-rendered table panels for the Treasury curve, real yields, and the investment grade spread curve, with changes shaded by direction.
+ */
+
 import type { Curve, MaturityBucket } from "@/lib/credit";
 import { ChartPanel } from "./chart-chrome";
-import { bp, pct, signedBp } from "./format";
+import { SOURCES } from "./chart-export";
+import { bp, formatDay, pct, signedBp } from "./format";
 import { heatStyle } from "./palette";
 
-/**
- * Server-rendered table panels. Yield and spread changes are shaded blue
- * when they fall (good for a bondholder) and claret when they rise. Returns,
- * in the weekly snapshot, use teal-green for gains instead of blue, so the
- * two kinds of number don't read alike. Each column is scaled on its own.
- */
+// changes shade blue when falling, claret when rising; each column scaled alone
+// returns use teal-green for gains so they don't read like yield changes
 
 export const TH = "px-2 py-1.5 font-mono text-[10px] font-normal uppercase tracking-wider whitespace-nowrap";
 export const TD = "px-2 py-1.5 font-mono tabular-nums whitespace-nowrap";
@@ -17,13 +20,13 @@ export const RULE = { borderColor: "var(--viz-border)" };
 
 export function PanelKicker({ children }: { children: React.ReactNode }) {
   return (
-    <p className="pr-12 pt-1.5 font-mono text-[11px] uppercase tracking-wider" style={MUTED}>
+    <p data-export="skip" className="pr-22 pt-1.5 font-mono text-[11px] uppercase tracking-wider" style={MUTED}>
       {children}
     </p>
   );
 }
 
-/** Tables scroll sideways inside their panel on phones; the page never does. */
+/** tables scroll sideways in their panel on phones; the page never does */
 export function Scroll({ children }: { children: React.ReactNode }) {
   return <div className="-mx-4 mt-3 overflow-x-auto px-4 sm:mx-0 sm:px-0">{children}</div>;
 }
@@ -31,7 +34,7 @@ export function Scroll({ children }: { children: React.ReactNode }) {
 const scaleOf = (values: (number | null | undefined)[]) =>
   Math.max(1, ...values.map((v) => Math.abs(v ?? 0)));
 
-/** Rising yields or spreads are bad for a bondholder, so the shade is flipped. */
+/** rising yields or spreads hurt a bondholder, so the shade is flipped */
 const adverse = (v: number | null | undefined, scale: number) =>
   heatStyle(v == null ? null : -v, scale, 28);
 
@@ -57,6 +60,12 @@ export function CurveTable({ curve }: { curve: Curve }) {
           ["tenor", "yield_pct", ...windows.map((w) => `change_${w.toLowerCase()}_bp`)],
           ...curve.tenors.map((t, i) => [t, curve.yields[i], ...windows.map((w) => changes[w][i])]),
         ],
+      }}
+      image={{
+        filename: `treasury-yields-${curve.date}`,
+        title: "U.S. Treasury Yields and Changes",
+        subtitle: `Par yields by maturity and changes in basis points, ${formatDay(curve.date, "long")}`,
+        source: SOURCES.treasury,
       }}
     >
       <PanelKicker>Yields and changes</PanelKicker>
@@ -126,6 +135,12 @@ export function RealYieldTable({ nominal, real }: { nominal: Curve; real: Curve 
           ]),
         ],
       }}
+      image={{
+        filename: `treasury-real-yields-${real.date}`,
+        title: "Nominal, Real and Breakeven Yields",
+        subtitle: `Treasury par yields by maturity, ${formatDay(real.date, "long")}`,
+        source: SOURCES.treasury,
+      }}
     >
       <PanelKicker>Nominal, real and breakeven</PanelKicker>
       <Scroll>
@@ -183,6 +198,12 @@ export function IgCurveTable({ buckets, asOf }: { buckets: MaturityBucket[]; asO
           ["maturity", "oas_bp", ...windows.map((w) => `change_${w.toLowerCase()}_bp`)],
           ...buckets.map((b, i) => [b.label, b.oas_bp, ...windows.map((w) => changes[w][i])]),
         ],
+      }}
+      image={{
+        filename: `ice-ig-spread-curve-table-${asOf}`,
+        title: "Investment Grade Spreads by Maturity",
+        subtitle: `ICE BofA US Corporate Index option-adjusted spread and changes in basis points, ${formatDay(asOf, "long")}`,
+        source: SOURCES.ice,
       }}
     >
       <PanelKicker>Spread by maturity</PanelKicker>

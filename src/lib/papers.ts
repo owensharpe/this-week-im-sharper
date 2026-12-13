@@ -1,3 +1,9 @@
+/**
+ * Name: papers.ts
+ * Author: Owen Sharpe
+ * Description: Reads research papers from content/papers, with their front matter, rendered summary, and PDF path.
+ */
+
 import fs from "fs";
 import path from "path";
 import matter from "gray-matter";
@@ -11,33 +17,24 @@ export interface PaperMeta {
   slug: string;
   title: string;
   date: string;
-  /** One-paragraph summary. Shown on the index and above the viewer. */
+  /** one-paragraph summary, shown on the index and above the viewer */
   abstract: string;
   tags: string[];
-  /**
-   * Public path to the compiled PDF, e.g. "/papers/foo.pdf". Null while the
-   * work is still in progress, which hides the viewer but keeps the page.
-   */
+  /** public pdf path, e.g. "/papers/foo.pdf"; null hides the viewer but keeps the page */
   pdf: string | null;
-  /** The project repo the paper came out of. Null hides the repo link. */
+  /** project repo the paper came from; null hides the repo link */
   repo: string | null;
-  /** Free text such as "Draft" or "Revised Sep 2026". Null hides the badge. */
+  /** free text like "Draft" or "Revised Sep 2026"; null hides the badge */
   status: string | null;
 }
 
 export interface Paper extends PaperMeta {
-  /** The markdown body, for notes or caveats under the abstract. May be "". */
+  /** markdown body for notes or caveats under the abstract; may be "" */
   notesHtml: string;
 }
 
-/**
- * True once a file has the frontmatter the site needs to render it.
- *
- * Same contract as issues: a half-written entry is a normal state for this
- * directory and must not break the build for every other page. The PDF is
- * deliberately not part of this, since a paper is allowed to exist before it
- * is compiled; see resolvePdf.
- */
+/** same contract as issues: half-written entries warn and skip, never break the build.
+ *  pdf isn't required, a paper can exist before it's compiled (see resolvePdf) */
 function isPublishable(paper: {
   slug: string;
   title?: unknown;
@@ -55,20 +52,12 @@ function isPublishable(paper: {
   return true;
 }
 
-/**
- * The public path to a paper's PDF, or null when there isn't a usable one.
- *
- * An entry can stand on its own while the work is in progress: the landing
- * page still carries the abstract, the notes and the repo link, and only the
- * viewer is withheld. A `pdf` that is set but doesn't name a real file is a
- * typo rather than an intent, so it warns and falls back to the same state
- * instead of shipping a viewer that can only 404.
- */
+/** public pdf path, or null if unusable. a `pdf` naming no real file is a typo:
+ *  warn and drop the viewer rather than ship one that can only 404 */
 function resolvePdf(slug: string, pdf: unknown): string | null {
   if (typeof pdf !== "string" || !pdf.trim()) return null;
 
-  // statSync rather than existsSync, plus the extension check: a value still
-  // pointing at the folder, like "/papers/", names a directory that exists.
+  // statSync + extension check, since "/papers/" exists but is a directory
   const stat = fs.statSync(
     path.join(publicDirectory, pdf.replace(/^\//, "")),
     { throwIfNoEntry: false }
@@ -82,7 +71,7 @@ function resolvePdf(slug: string, pdf: unknown): string | null {
   return pdf;
 }
 
-/** Every paper, newest first. Returns [] before the first one is written. */
+/** every paper, newest first; [] before the first one is written */
 function readPapers(): PaperMeta[] {
   if (!fs.existsSync(papersDirectory)) return [];
 
@@ -98,8 +87,7 @@ function readPapers(): PaperMeta[] {
       return {
         slug,
         title: data.title,
-        // An unquoted YAML date parses as a Date, which has no localeCompare.
-        // Normalise to the ISO day string the rest of the site expects.
+        // unquoted yaml dates parse as Date (no localeCompare); normalize to an iso day
         date:
           data.date instanceof Date
             ? data.date.toISOString().slice(0, 10)
@@ -119,14 +107,7 @@ export function getAllPapers(): PaperMeta[] {
   return readPapers();
 }
 
-/**
- * The paper at `slug`, or null when there is no publishable one.
- *
- * Routed through readPapers rather than reading the file directly so that
- * "this paper exists" means the same thing here as it does on the index. An
- * entry the index hides for want of a PDF used to still render a full page
- * here, whose viewer then had nothing to load.
- */
+/** null unless publishable; goes through readPapers so it agrees with the index */
 export async function getPaperBySlug(slug: string): Promise<Paper | null> {
   const meta = readPapers().find((paper) => paper.slug === slug);
   if (!meta) return null;
@@ -134,14 +115,13 @@ export async function getPaperBySlug(slug: string): Promise<Paper | null> {
   const { content } = matter(
     fs.readFileSync(path.join(papersDirectory, `${slug}.md`), "utf8")
   );
-  // The body is optional here, unlike an issue. remark on an empty string is
-  // cheap enough not to be worth branching around.
+  // body is optional, unlike an issue; remark on "" is cheap, so no branch
   const notesHtml = (await remark().use(html).process(content)).toString();
 
   return { ...meta, notesHtml };
 }
 
-/** Slugs that have a page, excluding unpublishable drafts. */
+/** slugs with a page, excluding unpublishable drafts */
 export function getAllPaperSlugs(): string[] {
   return readPapers().map((paper) => paper.slug);
 }

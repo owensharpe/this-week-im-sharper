@@ -1,9 +1,16 @@
+/**
+ * Name: spreads-table.tsx
+ * Author: Owen Sharpe
+ * Description: The credit spreads by rating table, with sparklines, changes, and the historical range over a chosen window.
+ */
+
 "use client";
 
 import { useMemo, useState } from "react";
 
 import type { CreditBucket } from "@/lib/credit";
 import { ChartPanel, ChartTabs } from "./chart-chrome";
+import { SOURCES } from "./chart-export";
 import { bp, dayToMs, formatDay, pct, signedBp } from "./format";
 import { heatStyle } from "./palette";
 
@@ -27,7 +34,7 @@ function ordinal(n: number): string {
   return `${n}${["th", "st", "nd", "rd"][n % 10] ?? "th"}`;
 }
 
-/** The spread over the window, as a tiny line: ink, ending in a dot. */
+/** spread over the window as a tiny ink line ending in a dot */
 function Sparkline({ values }: { values: number[] }) {
   if (values.length < 2) return null;
   const w = 88;
@@ -45,12 +52,7 @@ function Sparkline({ values }: { values: number[] }) {
   );
 }
 
-/**
- * Today's rank in the window as a short meter: filled to the percentile,
- * claret toward the widest closes (bad for a bondholder), blue toward the
- * tightest, and faint near the middle where nothing is unusual. The tick
- * marks the median.
- */
+/** claret toward the widest closes, blue toward tightest, faint mid; tick is median */
 function PercentileMeter({ value }: { value: number }) {
   const distance = Math.abs(value - 50) / 50;
   const hue = value >= 50 ? "var(--viz-2)" : "var(--viz-1)";
@@ -70,7 +72,7 @@ function PercentileMeter({ value }: { value: number }) {
   );
 }
 
-/** Where today sits between the window's low and high. */
+/** where today sits between the window's low and high */
 function RangeBar({ now, lo, hi }: { now: number; lo: number; hi: number }) {
   const at = hi > lo ? ((now - lo) / (hi - lo)) * 100 : 50;
   return (
@@ -88,11 +90,7 @@ function RangeBar({ now, lo, hi }: { now: number; lo: number; hi: number }) {
   );
 }
 
-/**
- * Spreads by rating. The window picks the history behind the trend line, the
- * range and the percentile; the change columns are fixed. Changes are shaded
- * blue where spreads tightened and claret where they widened.
- */
+/** the window drives trend line, range and percentile; change columns are fixed */
 export function SpreadsTable({ buckets, dates }: { buckets: CreditBucket[]; dates: string[] }) {
   const [win, setWin] = useState<string>("ALL");
   const last = dayToMs(dates[dates.length - 1]);
@@ -127,8 +125,14 @@ export function SpreadsTable({ buckets, dates }: { buckets: CreditBucket[]; date
           ...rows.map(({ b, lo, hi, pctile }) => [b.label, b.oas_bp, ...CHANGES.map((c) => b.oas_changes_bp[c] ?? null), lo, hi, pctile, b.yield_pct]),
         ],
       }}
+      image={{
+        filename: `ice-oas-by-rating-${dates[dates.length - 1]}`,
+        title: "Credit Spreads by Rating",
+        subtitle: `ICE BofA option-adjusted spreads in basis points, ${formatDay(dates[dates.length - 1], "long")}. Trend, range and percentile since ${since}`,
+        source: SOURCES.ice,
+      }}
     >
-      <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 pr-12">
+      <div data-export="skip" className="flex flex-wrap items-baseline gap-x-4 gap-y-1 pr-22">
         <span className="font-mono text-[11px] uppercase tracking-wider" style={MUTED}>Range window</span>
         <ChartTabs items={WINDOWS.map((w) => ({ key: w.key, label: w.label }))} value={win} onChange={setWin} label="Range window" />
         <span className="text-xs" style={MUTED}>since {since}</span>

@@ -1,3 +1,9 @@
+/**
+ * Name: digests.ts
+ * Author: Owen Sharpe
+ * Description: Types for the daily digest JSON files, and helpers that read them from content/digests at build time.
+ */
+
 import fs from "fs";
 import path from "path";
 
@@ -11,14 +17,8 @@ export interface DigestArticle {
   fetched_from: "newsapi" | "rss" | "finnhub";
 }
 
-/**
- * How the pipeline wrote a cluster's briefing:
- *   llm       — a real synthesized paragraph
- *   singleton — a lone article's own RSS blurb, usually one truncated sentence
- *   stub      — the "- Title — description" bullet fallback used when the LLM
- *               budget or quota ran out
- * Only `llm` clusters are readable as prose, so only those get rendered.
- */
+/** `llm` is real prose, `singleton` a lone rss blurb, `stub` the out-of-quota bullet fallback.
+ *  only `llm` clusters read as prose, so only those render */
 export type BriefingSource = "llm" | "singleton" | "stub";
 
 export interface DigestCluster {
@@ -42,14 +42,8 @@ export interface DailyDigest {
 
 const digestsDirectory = path.join(process.cwd(), "content/digests");
 
-/**
- * True for clusters worth rendering: real LLM briefings only.
- *
- * Digests backfilled by pipeline/scripts/backfill_briefing_source.py carry the
- * field explicitly. The shape check is the fallback for any file written before
- * the backfill (or by an older pipeline): a stub is a bullet list, and a
- * one-article cluster never went through the LLM.
- */
+/** real llm briefings only. files missing `briefing_source` predate backfill_briefing_source.py,
+ *  so shape decides: stubs are bullets, one-article clusters never hit the llm */
 function isRealBriefing(cluster: DigestCluster): boolean {
   if (cluster.briefing_source) return cluster.briefing_source === "llm";
   return cluster.articles.length > 1 && !cluster.briefing.trimStart().startsWith("- ");
@@ -59,16 +53,15 @@ function readJson(file: string): DailyDigest | null {
   try {
     const raw = fs.readFileSync(file, "utf8");
     const digest = JSON.parse(raw) as DailyDigest;
-    // Filter here so every consumer (day view, tag list, static params) sees
-    // the same set. article_count / source_count stay as the pipeline recorded
-    // them: they describe the day's crawl, not what's on screen.
+    // filter here so every consumer sees the same set.
+    // article_count / source_count stay raw: they describe the crawl, not the screen
     return { ...digest, clusters: digest.clusters.filter(isRealBriefing) };
   } catch {
     return null;
   }
 }
 
-/** All available digest dates (YYYY-MM-DD), newest first. */
+/** all digest dates (yyyy-mm-dd), newest first */
 export function getAllDigestDates(): string[] {
   if (!fs.existsSync(digestsDirectory)) return [];
   return fs
@@ -79,19 +72,19 @@ export function getAllDigestDates(): string[] {
     .reverse();
 }
 
-/** One day's digest by date string, or null if missing/invalid. */
+/** one day's digest, or null if missing or invalid */
 export function getDigestByDate(date: string): DailyDigest | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
   return readJson(path.join(digestsDirectory, `${date}.json`));
 }
 
-/** Most recent day's digest, or null if none exist. */
+/** most recent digest, or null if none exist */
 export function getLatestDigest(): DailyDigest | null {
   const [latest] = getAllDigestDates();
   return latest ? getDigestByDate(latest) : null;
 }
 
-/** Tags present in a single day's clusters, sorted. */
+/** tags in one day's clusters, sorted */
 export function collectTags(digest: DailyDigest | null): string[] {
   const seen = new Set<string>();
   for (const cluster of digest?.clusters ?? []) {

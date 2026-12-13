@@ -1,9 +1,7 @@
 /**
- * Starts the markets data workflow on GitHub. Vercel Cron calls this twice
- * each weekday (see vercel.json): once after FRED posts the previous weekday's
- * ICE closes around noon ET, and once after Treasury posts the day's curve in
- * the late afternoon. A run with nothing new stops after two small requests,
- * so an extra call costs about 20 seconds of Actions time.
+ * Name: route.ts
+ * Author: Owen Sharpe
+ * Description: Cron endpoint that starts the markets data workflow on GitHub. Vercel Cron calls it twice each weekday, once after FRED posts the ICE closes and once after Treasury posts the curve.
  */
 
 import { dispatchWorkflow } from "@/lib/dispatch-workflow";

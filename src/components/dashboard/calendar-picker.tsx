@@ -1,3 +1,9 @@
+/**
+ * Name: calendar-picker.tsx
+ * Author: Owen Sharpe
+ * Description: A month calendar for the dashboard that links to each day with a digest.
+ */
+
 "use client";
 
 import Link from "next/link";
@@ -7,9 +13,9 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 const WEEKDAYS = ["S", "M", "T", "W", "T", "F", "S"];
 
 interface Props {
-  /** Dates that have a digest, as YYYY-MM-DD. */
+  /** dates with a digest, as yyyy-mm-dd */
   availableDates: string[];
-  /** The date currently being shown, as YYYY-MM-DD. */
+  /** date being shown, as yyyy-mm-dd */
   activeDate: string;
 }
 
@@ -17,7 +23,7 @@ function pad(n: number): string {
   return n.toString().padStart(2, "0");
 }
 
-/** Parse "YYYY-MM-DD" into parts without going through Date (avoids UTC shift). */
+/** split "yyyy-mm-dd" without Date, which would shift it to utc */
 function parseDate(date: string): { year: number; month: number; day: number } {
   const [year, month, day] = date.split("-").map(Number);
   return { year, month: month - 1, day };
@@ -30,7 +36,7 @@ function monthIndex(year: number, month: number): number {
 export function CalendarPicker({ availableDates, activeDate }: Props) {
   const available = useMemo(() => new Set(availableDates), [availableDates]);
 
-  // availableDates arrives newest-first, so [0] is the max and last is the min.
+  // availableDates is newest-first: [0] is max, last is min
   const bounds = useMemo(() => {
     if (availableDates.length === 0) return null;
     const max = parseDate(availableDates[0]);

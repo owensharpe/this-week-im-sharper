@@ -1,3 +1,9 @@
+/**
+ * Name: use-clusters.ts
+ * Author: Owen Sharpe
+ * Description: Hooks that keep the dashboard's read and saved clusters in local storage.
+ */
+
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
@@ -7,8 +13,7 @@ import type { DigestCluster } from "./digests";
 const READ_KEY = "sharper:read-clusters";
 const SAVED_KEY = "sharper:saved-clusters";
 
-/** A saved cluster keeps the day it came from so Saved can render it without
- *  re-loading that day's digest server-side. */
+/** keeps its day so saved can render without reloading that digest */
 export interface SavedCluster extends DigestCluster {
   savedDate: string;
 }
@@ -20,7 +25,7 @@ function loadSaved(): SavedCluster[] {
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    // Drop the legacy id-only (string) format; only full objects are usable.
+    // drop legacy id-only strings; only full objects are usable
     return parsed.filter(
       (c): c is SavedCluster =>
         c != null && typeof c === "object" && typeof c.id === "string"

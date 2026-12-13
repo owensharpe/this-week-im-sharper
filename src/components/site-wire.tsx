@@ -1,18 +1,15 @@
+/**
+ * Name: site-wire.tsx
+ * Author: Owen Sharpe
+ * Description: Shows the wire headline strip on index pages, skipping the front page and reading pages.
+ */
+
 "use client";
 
 import { useRoutePath } from "@/lib/use-route-path";
 import { WireTicker } from "./wire-ticker";
 
-/**
- * The wire strip on interior pages.
- *
- * The front page is skipped because its own masthead already carries a wire in
- * the dateline block, where it belongs to the nameplate. Reading pages are
- * skipped too: a strip of moving text pinned above a long article competes with
- * the article, which is the one place on this site where nothing should. That
- * leaves it on the pages you arrive at and scan — indexes, the dashboard —
- * which is where a live wire actually earns its place.
- */
+/** skipped on the front page (has its own) and reading pages (distracting) */
 export function SiteWire({
   headlines,
   date,
@@ -20,9 +17,7 @@ export function SiteWire({
   headlines: string[];
   date: string;
 }) {
-  // Not usePathname() directly: on the deployed front page that can come back
-  // as "/index", and this component rendering there is exactly the bug that
-  // leaves a second, unremovable wire in the DOM. See useRoutePath.
+  // not usePathname(): deployed front page can be "/index", adding a second wire
   const pathname = useRoutePath();
 
   const isFrontPage = pathname === "/";

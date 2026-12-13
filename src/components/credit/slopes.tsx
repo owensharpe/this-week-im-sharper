@@ -1,17 +1,20 @@
+/**
+ * Name: slopes.tsx
+ * Author: Owen Sharpe
+ * Description: The Treasury curve slopes panel. Computes spreads like 2s10s, and any custom tenor pair, in the browser from the daily curve.
+ */
+
 "use client";
 
 import { useMemo, useState } from "react";
 
 import type { Replay } from "@/lib/credit";
 import { pct } from "./format";
+import { SOURCES } from "./chart-export";
 import { HistoryPanel, type HistoryItem } from "./history-panel";
 import { OptionPicker, type PickerOption } from "./option-picker";
 
-/**
- * Curve slopes and curvature, computed in the browser from the daily curve
- * the page already carries for the Treasury chart's custom day. So any pair
- * of tenors works, with no extra data from the pipeline.
- */
+// computed in-browser from the daily replay curve, so any tenor pair works
 
 type Leg = [tenor: string, weight: number];
 
@@ -39,14 +42,14 @@ const PRESETS: Spec[] = [
     groupStart: true,
     unitLabel: "bp, 2 × 5Y − 2Y − 10Y",
     legs: [["5Y", 2], ["2Y", -1], ["10Y", -1]],
-    // A negative fly means a rich belly, not an inverted curve.
+    // a negative fly means a rich belly, not an inverted curve
     noShade: true,
   },
 ];
 
 const CUSTOM = "custom";
 
-/** Desk shorthand: "1s20s" for two year tenors, "6m10y" when a bill is involved. */
+/** desk shorthand: "1s20s" for two year tenors, "6m10y" with a bill */
 function pairName(short: string, long: string): string {
   const years = (t: string) => t.endsWith("Y");
   if (years(short) && years(long)) return `${short.slice(0, -1)}s${long.slice(0, -1)}s`;
@@ -105,7 +108,7 @@ export function SlopePanel({ replay, tenors, years }: { replay: Replay; tenors: 
 
   const yearsOf = (t: string) => years[tenors.indexOf(t)];
   const latest = replay.yields[replay.yields.length - 1] ?? [];
-  // Each tenor with today's yield beside it, bills apart from notes and bonds.
+  // each tenor with today's yield, bills apart from notes and bonds
   const tenorOptions = (disabled: (t: string) => boolean): PickerOption[] =>
     tenors.map((t, i) => ({
       value: t,
@@ -123,16 +126,17 @@ export function SlopePanel({ replay, tenors, years }: { replay: Replay; tenors: 
       shadeBelowZero
       filePrefix="treasury-slopes"
       chipsLabel="Curve slopes"
+      image={{ title: "Treasury Curve Slopes", description: "Yield differentials in basis points", source: SOURCES.treasury }}
       extra={(api) => (
         <div className="flex flex-wrap items-center gap-1.5 text-[12px]" style={{ color: "var(--viz-muted)" }}>
           <span className="font-mono uppercase tracking-wider text-[10px]">Custom spread</span>
           <OptionPicker
             name="Custom spread, short tenor"
             value={pair.short}
-            // The longest tenor can't be the short leg.
+            // the longest tenor can't be the short leg
             options={tenorOptions((t) => t === tenors[tenors.length - 1])}
             onChange={(short) => {
-              // Keep the long leg longer than the short one.
+              // keep the long leg longer than the short one
               const long = yearsOf(pair.long) > yearsOf(short) ? pair.long : tenors[tenors.indexOf(short) + 1];
               setPair({ short, long });
               api.turnOn(CUSTOM);

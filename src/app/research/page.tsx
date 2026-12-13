@@ -1,3 +1,9 @@
+/**
+ * Name: page.tsx
+ * Author: Owen Sharpe
+ * Description: The Research index, listing each quantitative write-up.
+ */
+
 import Link from "next/link";
 import { getAllPapers } from "@/lib/papers";
 import { Badge } from "@/components/ui/badge";

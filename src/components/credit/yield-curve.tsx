@@ -1,29 +1,32 @@
+/**
+ * Name: yield-curve.tsx
+ * Author: Owen Sharpe
+ * Description: The Treasury yield curve chart, comparing today's curve with preset windows or any past day picked on the slider.
+ */
+
 "use client";
 
 import { useMemo, useState } from "react";
 
 import type { Curve, Replay } from "@/lib/credit";
 import { ChartPanel, DotLegend, ToggleChips, useSlots } from "./chart-chrome";
+import { SOURCES } from "./chart-export";
 import { DatePicker } from "./date-picker";
 import { formatDay, pct } from "./format";
 import { LineChart, type ChartSeries } from "./line-chart";
 import { INK, MAX_SERIES, SLOTS } from "./palette";
 
-/** Labels that crowd first when the chart narrows. */
+/** labels that crowd first when the chart narrows */
 const MINOR_TENORS = new Set(["2M", "4M", "3Y", "7Y", "20Y"]);
-/** Today's yield is printed above these points; the rest are in the table. */
+/** today's yield prints above these points; the rest are in the table */
 const LABELLED_TENORS = ["3M", "2Y", "10Y", "30Y"];
 const CUSTOM = "custom";
 
-/**
- * Today's Treasury curve against up to four earlier ones: preset windows,
- * and/or any single day back to 2016 picked with the slider or date box.
- * Maturity runs on a log scale so the bills aren't crushed into the left edge.
- */
+/** maturity runs on a log scale so the bills aren't crushed into the left edge */
 export function YieldCurve({ curve, replay }: { curve: Curve; replay: Replay }) {
   const slots = useSlots(MAX_SERIES, curve.comparisons.some((c) => c.key === "1M") ? ["1M"] : []);
   const last = replay.dates.length - 1;
-  // Start the custom day a year back, so the first drag has somewhere to go.
+  // start the custom day a year back so the first drag has somewhere to go
   const [day, setDay] = useState(() => Math.max(0, last - 250));
 
   const x = useMemo(() => curve.years.map((y) => Math.log(y)), [curve.years]);
@@ -38,8 +41,7 @@ export function YieldCurve({ curve, replay }: { curve: Curve; replay: Replay }) 
         .map((i) => ({ index: i, text: pct(curve.yields[i]) })),
     [curve.tenors, curve.yields]
   );
-  // With a custom day on screen, hold the axis across the whole replay so
-  // dragging doesn't make it jump.
+  // hold the axis across the whole replay so dragging the custom day doesn't jump
   const replayDomain = useMemo((): [number, number] => {
     const all = [...replay.yields.flat(), ...curve.yields].filter((v): v is number => v != null);
     return [Math.min(...all), Math.max(...all)];
@@ -80,8 +82,14 @@ export function YieldCurve({ curve, replay }: { curve: Curve; replay: Replay }) 
           ...curve.tenors.map((t, i) => [t, curve.years[i], curve.yields[i], ...comparisons.map((c) => c.yields[i])]),
         ],
       }}
+      image={{
+        filename: `treasury-curve-${curve.date}`,
+        title: "U.S. Treasury Yield Curve",
+        subtitle: `Par yields by maturity, ${formatDay(curve.date, "long")}`,
+        source: SOURCES.treasury,
+      }}
     >
-      <div className="pr-12">
+      <div className="pr-22">
         <ToggleChips
           items={chips}
           colors={Object.fromEntries(comparisons.map((c) => [c.key, c.color]))}

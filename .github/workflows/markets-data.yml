@@ -6,8 +6,9 @@ on:
   # src/app/api/cron/markets). FRED gets the previous weekday's ICE closes
   # around noon ET, so Friday's arrive Monday; Treasury posts the day's curve
   # by late afternoon ET. GitHub's scheduler drops most of the hourly slots
-  # below, so they are only a fallback. Runs with nothing new stop after two
-  # small requests and commit nothing.
+  # below, so they are only a fallback. Runs with nothing new skip the full
+  # Treasury, ICE and policy-rate pulls, re-pull the dozen macro series (they change on
+  # release days and revisions, not on a daily close), and commit nothing.
   schedule:
     - cron: "23 14-23 * * 1-5"
     - cron: "23 0-1 * * 2-6"

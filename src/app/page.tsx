@@ -1,3 +1,9 @@
+/**
+ * Name: page.tsx
+ * Author: Owen Sharpe
+ * Description: The front page: the masthead, the latest issue, and recent issues.
+ */
+
 import Link from "next/link";
 import { formatIssueNumber, getAllIssues } from "@/lib/issues";
 import { getAllDigestDates, getLatestDigest } from "@/lib/digests";
@@ -6,29 +12,16 @@ import { Separator } from "@/components/ui/separator";
 import { IssueImage } from "@/components/issue-image";
 import { Masthead } from "@/components/masthead";
 
-/** Enough to fill the strip without making one loop take all afternoon. */
+/** enough headlines to fill the strip without a very long loop */
 const WIRE_HEADLINES = 12;
 
-/**
- * When work on the project started, which is the first commit (April 30) rather
- * than the first published issue the following week. Stated rather than derived
- * from the issues for that reason, and because a publication's founding date
- * shouldn't move if the earliest issue is ever edited or back-dated.
- */
+/** project start: first commit (april 30), not the first issue */
 const ESTABLISHED = "April 2026";
 
-/**
- * The dateline is pinned to Eastern rather than read from the server's clock,
- * so the date a reader sees doesn't depend on where the page happened to be
- * built or revalidated.
- */
+/** dateline pinned to eastern so it doesn't depend on the server's zone */
 const EDITION_ZONE = "America/New_York";
 
-/**
- * The page is otherwise static, so without this the dateline would freeze at
- * whatever day the last build ran. An hour is fine for a line that only has to
- * change at midnight.
- */
+/** hourly isr so the dateline doesn't freeze on the last build's day */
 export const revalidate = 3600;
 
 export default function HomePage() {
@@ -49,14 +42,11 @@ export default function HomePage() {
 
   return (
     <>
-      {/* Lifted out of the measure below so its rules, wire and halftone can
-          span the full page the way a broadsheet's do, while the type inside
-          it stays in the same column as everything else. */}
+      {/* outside the measure so its rules and wire span the full page */}
       <Masthead
         established={ESTABLISHED}
         dateLabel={
-          // Today, not the latest issue's date, which used to sit here and made
-          // the whole front page read as stale on every day between issues.
+          // today, not the latest issue's date, so the page never reads stale
           new Date().toLocaleDateString("en-US", {
             weekday: "long",
             year: "numeric",
@@ -87,7 +77,7 @@ export default function HomePage() {
       <div className="max-w-6xl mx-auto px-4 pb-12">
       <Separator className="mb-12" />
 
-      {/* Latest Issue */}
+      {/* latest issue */}
       <section className="mb-16 animate-fade-up [animation-delay:120ms]">
         <p className="text-xs font-mono tracking-[0.3em] uppercase text-muted-foreground mb-4">
           Latest Issue
@@ -140,7 +130,7 @@ export default function HomePage() {
         </Link>
       </section>
 
-      {/* Recent Issues */}
+      {/* recent issues */}
       {recent.length > 0 && (
         <section className="animate-fade-up [animation-delay:240ms]">
           <Separator className="mb-8" />

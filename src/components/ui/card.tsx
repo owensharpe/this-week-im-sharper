@@ -1,3 +1,9 @@
+/**
+ * Name: card.tsx
+ * Author: Owen Sharpe
+ * Description: Card component and its header, title, and content parts, from shadcn/ui.
+ */
+
 import * as React from "react"
 
 import { cn } from "@/lib/utils"

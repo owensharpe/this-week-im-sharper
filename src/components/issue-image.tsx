@@ -1,9 +1,15 @@
+/**
+ * Name: issue-image.tsx
+ * Author: Owen Sharpe
+ * Description: An issue's cover image in a sized, cropped box, served through next/image.
+ */
+
 import Image from "next/image";
 
 interface Props {
   src: string;
   alt: string;
-  /** Sizing/aspect utilities for the wrapper box (e.g. "w-36 h-24" or "w-full aspect-[16/9]"). */
+  /** wrapper sizing classes, e.g. "w-36 h-24" or "w-full aspect-[16/9]" */
   className?: string;
   sizes?: string;
   priority?: boolean;

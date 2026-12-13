@@ -1,10 +1,10 @@
 /**
- * Brand marks, which lucide deliberately doesn't ship, plus the one mail glyph
- * that has to match their weight. Shared by the About page and the research
- * section; anything lucide has should be imported from lucide-react instead.
+ * Name: icons.tsx
+ * Author: Owen Sharpe
+ * Description: LinkedIn and GitHub icons, which lucide doesn't ship, plus a mail icon drawn to match their weight.
  */
 
-/** Solid, so it carries the same visual weight as the LinkedIn mark. */
+/** solid, to match the linkedin mark's weight */
 export function MailIcon({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 24 24" fill="currentColor" className={className}>

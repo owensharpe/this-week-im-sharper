@@ -1,3 +1,9 @@
+/**
+ * Name: colophon-figures.tsx
+ * Author: Owen Sharpe
+ * Description: The front page's row of site figures, which count up when they scroll into view.
+ */
+
 "use client";
 
 import { useEffect, useRef, useState } from "react";
@@ -7,23 +13,15 @@ export interface Figure {
   label: string;
 }
 
-/** Long enough to read as counting, short enough not to make anyone wait. */
+/** long enough to read as counting, short enough not to wait */
 const DURATION_MS = 900;
 
-/** Decelerating, so the number settles on its final value rather than snapping. */
+/** decelerates so the number settles instead of snapping */
 function easeOut(t: number) {
   return 1 - Math.pow(1 - t, 3);
 }
 
-/**
- * The colophon: real figures from the pipeline, counting up the first time they
- * come into view.
- *
- * Every number here is measured rather than decorative, which is the point of
- * showing them at all. They render at their true value in the HTML and only
- * animate afterwards, so the page is honest with JavaScript off and to a
- * crawler, and reduced motion simply leaves them there.
- */
+/** real figures; true values ship in the html, then count up once on view */
 export function ColophonFigures({ figures }: { figures: Figure[] }) {
   const ref = useRef<HTMLDListElement>(null);
   const [progress, setProgress] = useState(1);
@@ -37,7 +35,7 @@ export function ColophonFigures({ figures }: { figures: Figure[] }) {
     const observer = new IntersectionObserver(
       ([entry]) => {
         if (!entry.isIntersecting) return;
-        // Once only. These shouldn't re-roll every time they scroll back past.
+        // once only, so they don't re-roll on every scroll past
         observer.disconnect();
 
         const start = performance.now();

@@ -1,14 +1,17 @@
+/**
+ * Name: snapshot.tsx
+ * Author: Owen Sharpe
+ * Description: The weekly credit snapshot: returns by rating with eight weeks of bars, plus yield to worst and spread against their 52-week ranges.
+ */
+
 import type { Credit, CreditBucket, WeekEnd } from "@/lib/credit";
 import { ChartPanel } from "./chart-chrome";
+import { SOURCES } from "./chart-export";
 import { bp, dayToMs, formatDay, pct, signedBp, signedPct } from "./format";
 import { LOSS, RETURN_GAIN, heatStyle } from "./palette";
 import { MUTED, TD, TH } from "./tables";
 
-/**
- * The week in credit. Returns by rating, with each rating's last eight weeks
- * drawn as bars; then yield to worst and spread, each with a 52-week range
- * that shows where it was last Friday and where it is now.
- */
+// returns by rating, then yield to worst and spread vs 52-week ranges
 
 const PERIODS = ["MTD", "QTD", "YTD", "1Y"];
 const INDEX_ROW = { background: "color-mix(in oklch, var(--viz-ink) 6%, transparent)" };
@@ -31,11 +34,7 @@ function weekName(w: WeekEnd) {
   return w.partial ? `Week to ${formatDay(w.date)} (so far)` : `Week ended ${formatDay(w.date)}`;
 }
 
-/**
- * Eight weekly returns, oldest on the left, around a zero line. One scale for
- * every row, so CCC's swings read bigger than AAA's because they are. The
- * week still running is drawn hollow.
- */
+/** one scale for every row so ccc's bigger swings show; running week is hollow */
 function WeekBars({ returns, weeks, scale }: { returns: (number | null)[]; weeks: WeekEnd[]; scale: number }) {
   const w = 9;
   const gap = 3;
@@ -117,15 +116,12 @@ function ReturnsTable({ credit }: { credit: Credit }) {
   );
 }
 
-/**
- * A 52-week range with last Friday's close as a hollow ring and today's as a
- * solid dot, joined by a short rule: which way it moved, and how far.
- */
-/** Where `v` sits between the low (0) and the high (100). */
+/** where `v` sits between the low (0) and the high (100) */
 function rangePosition(v: number, lo: number, hi: number): number {
   return hi > lo ? Math.min(100, Math.max(0, ((v - lo) / (hi - lo)) * 100)) : 50;
 }
 
+/** 52-week range: hollow ring at last friday's close, solid dot at today's */
 function MoveRange({ now, prev, lo, hi, fmt }: { now?: number | null; prev?: number | null; lo?: number | null; hi?: number | null; fmt: (v: number) => string }) {
   if (now == null || lo == null || hi == null) return <span style={MUTED}>–</span>;
   const a = rangePosition(now, lo, hi);
@@ -146,7 +142,7 @@ function MoveRange({ now, prev, lo, hi, fmt }: { now?: number | null; prev?: num
   );
 }
 
-/** The range position as its own column, so it isn't mistaken for a percentile. */
+/** range position as its own column, so it isn't mistaken for a percentile */
 function RangeShare({ now, lo, hi }: { now?: number | null; lo?: number | null; hi?: number | null }) {
   return (
     <td className={`${TD} text-[12px]`}>
@@ -243,15 +239,22 @@ function Subhead({ children }: { children: React.ReactNode }) {
 
 export function WeeklySnapshot({ credit }: { credit: Credit }) {
   const latest = credit.weeks?.[0];
-  // Monday of the latest week, for the panel's dateline.
+  // monday of the latest week, for the panel's dateline
   const monday = latest ? dayToMs(latest.date) - ((new Date(dayToMs(latest.date)).getUTCDay() + 6) % 7) * 86_400_000 : null;
+  const week = monday != null && latest ? `week of ${formatDay(monday)}${latest.partial ? `, through ${formatDay(latest.date)}` : ""}` : null;
   return (
-    <ChartPanel download={{ filename: `ice-weekly-snapshot-${credit.as_of}.csv`, rows: csvRows(credit) }}>
-      <p className="pr-12 pt-1.5 font-mono text-[11px] uppercase tracking-wider" style={MUTED}>
+    <ChartPanel
+      download={{ filename: `ice-weekly-snapshot-${credit.as_of}.csv`, rows: csvRows(credit) }}
+      image={{
+        filename: `ice-weekly-snapshot-${credit.as_of}`,
+        title: "Weekly Credit Snapshot",
+        subtitle: `ICE BofA US indices${week ? `, ${week}` : ""}`,
+        source: SOURCES.ice,
+      }}
+    >
+      <p data-export="skip" className="pr-22 pt-1.5 font-mono text-[11px] uppercase tracking-wider" style={MUTED}>
         ICE BofA US indices
-        {monday != null && latest && (
-          <> · week of {formatDay(monday)}{latest.partial ? `, through ${formatDay(latest.date)}` : ""}</>
-        )}
+        {week && <> · {week}</>}
       </p>
       <div className="mt-5 space-y-8">
         <section>

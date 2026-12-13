@@ -1,3 +1,9 @@
+/**
+ * Name: issues.ts
+ * Author: Owen Sharpe
+ * Description: Reads newsletter issues from content/issues, parsing front matter and rendering the markdown to HTML, with lone images turned into captioned figures.
+ */
+
 import fs from "fs";
 import path from "path";
 import matter from "gray-matter";
@@ -14,7 +20,7 @@ export interface IssueMeta {
   tags: string[];
   image: string | null;
   imageAlt: string | null;
-  /** Position in the series, oldest issue is 1. */
+  /** position in the series, oldest issue is 1 */
   number: number;
 }
 
@@ -22,18 +28,43 @@ export interface Issue extends IssueMeta {
   contentHtml: string;
 }
 
-/** Zero-padded for display, e.g. 3 -> "003". */
+/** zero-padded for display, e.g. 3 -> "003" */
 export function formatIssueNumber(n: number): string {
   return String(n).padStart(3, "0");
 }
 
-/**
- * True once a file has the frontmatter the site needs to render it.
- *
- * A draft that is still empty or half-written is a normal state for this
- * directory, and it must not be able to break the build for every other page.
- * Such a file is skipped with a warning rather than published or thrown on.
- */
+// a paragraph holding only an image, as remark-html writes it
+const LONE_IMAGE = /<p><img src="([^"]*)" alt="([^"]*)"(?: title="([^"]*)")?><\/p>/g;
+
+/** pixel size of a png under public/, so the page saves its space before it loads */
+function pngSize(src: string): { width: number; height: number } | null {
+  if (!src.startsWith("/") || !src.toLowerCase().endsWith(".png")) return null;
+  try {
+    const fd = fs.openSync(path.join(process.cwd(), "public", decodeURI(src)), "r");
+    const head = Buffer.alloc(24);
+    fs.readSync(fd, head, 0, 24, 0);
+    fs.closeSync(fd);
+    if (head.toString("ascii", 12, 16) !== "IHDR") return null;
+    return { width: head.readUInt32BE(16), height: head.readUInt32BE(20) };
+  } catch {
+    return null;
+  }
+}
+
+/** `![alt](src "caption")` on its own line becomes a figure, the title its caption.
+ *  attributes come back already escaped, so they go straight into the markup */
+function toFigures(html: string): string {
+  return html.replace(LONE_IMAGE, (_, src: string, alt: string, caption?: string) => {
+    const size = pngSize(src);
+    const dims = size ? ` width="${size.width}" height="${size.height}"` : "";
+    // charts carry small print, so a tap opens the full-size file
+    const img = `<a href="${src}" target="_blank" rel="noopener"><img src="${src}" alt="${alt}"${dims} loading="lazy" decoding="async"></a>`;
+    return `<figure>${img}${caption ? `<figcaption>${caption}</figcaption>` : ""}</figure>`;
+  });
+}
+
+/** true once a file has the frontmatter needed to render.
+ *  half-written drafts are normal here: warn and skip, never break the build */
 function isPublishable(
   issue: { slug: string; title?: unknown; date?: unknown }
 ): boolean {
@@ -49,11 +80,8 @@ function isPublishable(
   return true;
 }
 
-/**
- * Every issue, oldest first, with its series number assigned. Numbers come from
- * chronological position rather than the file, so adding a back-dated issue
- * renumbers the ones after it automatically.
- */
+/** every issue, oldest first, numbered by date order rather than the file,
+ *  so a back-dated issue renumbers the ones after it */
 function numberedIssues(): IssueMeta[] {
   const fileNames = fs.readdirSync(issuesDirectory);
   return fileNames
@@ -67,8 +95,7 @@ function numberedIssues(): IssueMeta[] {
       return {
         slug,
         title: data.title,
-        // An unquoted YAML date parses as a Date, which has no localeCompare.
-        // Normalise to the ISO day string the rest of the site expects.
+        // unquoted yaml dates parse as Date (no localeCompare); normalize to an iso day
         date:
           data.date instanceof Date
             ? data.date.toISOString().slice(0, 10)
@@ -90,14 +117,13 @@ export function getAllIssues(): IssueMeta[] {
 }
 
 export async function getIssueBySlug(slug: string): Promise<Issue> {
-  // Route params arrive percent-encoded, so a filename containing a space or
-  // any other reserved character reaches us as "%20" and misses on disk.
+  // route params arrive percent-encoded; undecoded, names with spaces miss on disk
   const fullPath = path.join(issuesDirectory, `${decodeURIComponent(slug)}.md`);
   const fileContents = fs.readFileSync(fullPath, "utf8");
   const { data, content } = matter(fileContents);
 
   const processedContent = await remark().use(html).process(content);
-  const contentHtml = processedContent.toString();
+  const contentHtml = toFigures(processedContent.toString());
 
   const number =
     numberedIssues().find((issue) => issue.slug === slug)?.number ?? 0;
@@ -115,8 +141,7 @@ export async function getIssueBySlug(slug: string): Promise<Issue> {
   };
 }
 
-/** Slugs that have a page. Derived from numberedIssues so unpublishable drafts
- *  are excluded here too, rather than being handed to generateStaticParams. */
+/** slugs with a page; via numberedIssues so drafts never reach generateStaticParams */
 export function getAllIssueSlugs(): string[] {
   return numberedIssues().map((issue) => issue.slug);
 }

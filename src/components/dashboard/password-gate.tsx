@@ -1,3 +1,9 @@
+/**
+ * Name: password-gate.tsx
+ * Author: Owen Sharpe
+ * Description: A password screen that hides dashboard content until the password is entered, remembered for the browser session.
+ */
+
 "use client";
 
 import { useEffect, useState } from "react";
@@ -28,8 +34,7 @@ export function PasswordGate({
   const [password, setPassword] = useState("");
   const [error, setError] = useState(false);
 
-  // Read persisted auth once on mount. sessionStorage keeps the gate open
-  // across date navigation but clears when the tab closes.
+  // sessionStorage keeps the gate open across dates, clears on tab close
   useEffect(() => {
     try {
       setAuthenticated(window.sessionStorage.getItem(AUTH_KEY) === "1");
@@ -45,7 +50,7 @@ export function PasswordGate({
       try {
         window.sessionStorage.setItem(AUTH_KEY, "1");
       } catch {
-        // sessionStorage unavailable; stay authed for this render only.
+        // sessionStorage unavailable; authed for this render only
       }
       setAuthenticated(true);
       setError(false);
@@ -54,7 +59,7 @@ export function PasswordGate({
     }
   };
 
-  // Avoid flashing the password form before we've read sessionStorage.
+  // don't flash the form before sessionStorage is read
   if (!ready) return null;
   if (authenticated) return <>{children}</>;
 

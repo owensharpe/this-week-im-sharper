@@ -1,3 +1,9 @@
+/**
+ * Name: globals.css
+ * Author: Owen Sharpe
+ * Description: Global styles: Tailwind setup, light and dark theme tokens, chart colors, the masthead texture, and print styles for issues.
+ */
+
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
@@ -8,9 +14,7 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  /* Libre Caslon Text reads; Bodoni Moda (via `font-heading`) carries display
-     headlines; Geist Mono carries the UI chrome (nav, dates, tags, issue
-     numbers). */
+  /* caslon for reading, bodoni (font-heading) for headlines, geist mono for ui chrome */
   --font-sans: var(--font-libre-caslon), ui-serif, Georgia, serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
   --font-heading: var(--font-bodoni), ui-serif, Georgia, serif;
@@ -89,11 +93,11 @@
   --sidebar-accent-foreground: oklch(0.205 0 0);
   --sidebar-border: oklch(0.922 0 0);
   --sidebar-ring: oklch(0.708 0 0);
-  /* Deep navy brand accent. Used for tags, active nav, CTAs, link hovers. */
+  /* deep navy accent for tags, active nav, ctas, link hovers */
   --brand: oklch(0.35 0.13 250);
   --brand-foreground: oklch(0.985 0 0);
   --brand-soft: oklch(0.94 0.04 250);
-  /* FT salmon (#FFF1E5) behind the article "paper panel" on issue pages. */
+  /* ft salmon (#fff1e5) behind the paper panel on issue pages */
   --paper: oklch(0.966 0.022 63.2);
 }
 
@@ -132,7 +136,7 @@
   --brand: oklch(0.72 0.13 250);
   --brand-foreground: oklch(0.145 0 0);
   --brand-soft: oklch(0.27 0.06 250);
-  /* Warm-tinted dark ground; sits just below --card so the panel still lifts. */
+  /* warm dark ground, just below --card so the panel still lifts */
   --paper: oklch(0.155 0.006 85);
 }
 
@@ -148,8 +152,7 @@
   }
 }
 
-/* Entrance animations. Use `animate-fade-up` on standalone blocks; wrap a
-   list in `stagger` to have its direct children fade in sequentially. */
+/* entrance animations: animate-fade-up for blocks, stagger for list children */
 @keyframes fade-up {
   from { opacity: 0; transform: translateY(10px); }
   to   { opacity: 1; transform: translateY(0); }
@@ -172,7 +175,7 @@
   .stagger > *:nth-child(8)  { animation-delay: 420ms; }
   .stagger > *:nth-child(n+9){ animation-delay: 480ms; }
 
-  /* Animated underline that grows from left on hover. */
+  /* underline that grows from the left on hover */
   .link-underline {
     background-image: linear-gradient(currentColor, currentColor);
     background-position: 0 100%;
@@ -186,15 +189,13 @@
   }
 }
 
-/* Bodoni's hairline strokes go spindly against the dark ground, so display
-   headings step up a weight in dark mode. Light mode keeps the 700 cut. */
+/* bodoni hairlines go spindly on dark, so headings step up from 700 */
 .dark .font-heading,
 .dark .prose :is(h1, h2, h3, h4) {
   font-weight: 800;
 }
 
-/* Pull-quote style for excerpts inside issues: thin rule on the left, indented,
-   roman text, no curly quote glyphs. */
+/* pull-quote style for excerpts: left rule, roman text, no curly quotes */
 .prose blockquote {
   quotes: none;
   font-style: normal;
@@ -208,33 +209,23 @@
   content: none;
 }
 
-/* Brand selection and focus, rather than the browser's stock blue. */
+/* brand selection and focus instead of the browser's stock blue */
 ::selection {
   background-color: var(--brand);
   color: var(--brand-foreground);
 }
 
-/* shadcn's own controls carry a ring already; this is the fallback for links
-   and anything else reachable by keyboard, so focus is never invisible. */
+/* fallback focus ring for links and anything shadcn doesn't already ring */
 :focus-visible {
   outline: 2px solid var(--brand);
   outline-offset: 2px;
   border-radius: 2px;
 }
 
-/* ---------------------------------------------------------------------------
-   Chart panels (Markets tab)
-   ---------------------------------------------------------------------------
-   Light mode sets charts on the same salmon paper as the issue pages; dark
-   mode on a warm olive panel with cream rules. Today's series is drawn in
-   ink. Up to four more take blue, claret, gold and teal, in that order: each
-   mode's set was run through the dataviz palette checker against its own
-   panel with all pairs compared, and passes. (Light-mode teal sits in the
-   checker's colourblind warning band against claret; every line is still
-   named in the legend and tooltip.) In heatmaps, spread and yield changes
-   use blue (falling) and claret (rising); returns use teal-green for gains
-   and claret for losses, so the two kinds of table read differently. */
-:root {
+/* chart panels (markets tab): salmon in light, olive in dark */
+/* .viz-light lets the png export read the light palette in dark mode */
+:root,
+.viz-light {
   --viz-panel: #fff1e5;
   --viz-border: #ecd8c6;
   --viz-grid: #f1dfcf;
@@ -262,7 +253,7 @@
   --viz-4: #18a5a0;
 }
 
-/* A hairline slider: thin track, small ringed thumb. */
+/* hairline slider: thin track, small ringed thumb */
 .viz-range {
   appearance: none;
   width: 100%;
@@ -298,24 +289,10 @@
   box-shadow: 0 0 0 2px var(--viz-panel), 0 0 0 3px var(--viz-axis);
 }
 
-/* ---------------------------------------------------------------------------
-   Masthead
-   --------------------------------------------------------------------------- */
+/* masthead and newsprint texture */
 
-/* One dot grid, painted in three copies.
-   - page-base: always there, behind every page
-   - lit:       the brighter copy, revealed only around the cursor
-   - masthead:  extra density behind the nameplate
-
-   Every copy is positioned against the viewport: the first two are children of
-   a fixed parent, and the masthead's uses background-attachment so its pattern
-   is placed by the viewport rather than by its own box. Without that its grid
-   would start wherever that element happened to land and beat against the
-   others as moire. With no pointer, --mx/--my stay unset, the lit mask falls
-   back to a circle at -100% and that layer is simply never visible.
-
-   The wrapper sits at -9 so it paints over the issue pages' fixed salmon panel
-   at -10, which would otherwise cover it. */
+/* one dot grid in three copies, all viewport-aligned or they beat as moire;
+   z-index -9 so it paints over the issue pages' salmon panel at -10 */
 .newsprint-page {
   position: fixed;
   inset: 0;
@@ -333,14 +310,11 @@
     var(--color-foreground) 1px,
     transparent 1.2px
   );
-  /* Fine and dense rather than large and sparse. A coarse grid reads as a
-     graphic overlay laid on top of the page; a fine one reads as the stock the
-     page is printed on, which is the whole point of it being here. */
+  /* fine grid reads as paper stock; a coarse one reads as an overlay */
   background-size: 10px 10px;
 }
 
-/* Felt rather than seen: this sits behind body copy on every page, where
-   visible texture would cost more in legibility than it returns. */
+/* barely visible, since it sits behind body copy on every page */
 .newsprint-page-base {
   opacity: 0.045;
 }
@@ -348,7 +322,7 @@
   opacity: 0.07;
 }
 
-/* One instance for the whole site, so the masthead never doubles it up. */
+/* one instance site-wide so the masthead never doubles it up */
 .newsprint-lit {
   opacity: 0.2;
   mask-image: radial-gradient(
@@ -362,8 +336,7 @@
   opacity: 0.3;
 }
 
-/* Faded at the edges so the texture ends inside the block rather than being
-   cut off by it. */
+/* faded edges so the texture ends inside the block, not cut off by it */
 .newsprint-masthead {
   z-index: -1;
   background-attachment: fixed;
@@ -374,9 +347,7 @@
   opacity: 0.06;
 }
 
-/* The nameplate compresses and fades as it leaves, handing the wordmark off to
-   the sticky header. Scroll-driven animations are progressive enhancement:
-   where they aren't supported the nameplate just sits there, which is fine. */
+/* nameplate fades out into the sticky header; unsupported browsers just skip it */
 @keyframes nameplate-exit {
   to {
     opacity: 0;
@@ -385,8 +356,7 @@
   }
 }
 
-/* Wire ticker. The track holds the headline list twice, so travelling exactly
-   half its width returns it to its starting position seamlessly. */
+/* wire ticker: track holds the list twice, so -50% loops seamlessly */
 @keyframes wire-scroll {
   from {
     transform: translateX(0);
@@ -403,12 +373,8 @@
   animation-play-state: paused;
 }
 
-/* The running head arrives as the nameplate leaves. Driven off the document
-   scroll rather than the nameplate's own position, because the header is
-   sticky and so never itself exits the viewport for view() to measure. The
-   range roughly matches the nameplate's height; overlapping slightly is
-   deliberate, so the handoff reads as continuous rather than as a swap.
-   `visibility` keeps the invisible link off the tab order until it appears. */
+/* running head uses root scroll since the sticky header never exits for view();
+   visibility keeps the hidden link out of the tab order */
 @keyframes running-head-in {
   0% {
     opacity: 0;
@@ -433,8 +399,7 @@
     }
   }
 
-  /* Both halves of the handoff sit behind the same support check: if only one
-     of them ran, the front page would show the wordmark twice or not at all. */
+  /* both halves share one support check, or the wordmark shows twice or never */
   @supports (animation-timeline: scroll()) and (animation-timeline: view()) {
     .running-head {
       animation: running-head-in linear both;
@@ -452,7 +417,7 @@
   .link-underline {
     transition: none;
   }
-  /* Still readable, just no longer moving on its own. */
+  /* still readable, just no longer moving on its own */
   .wire-track {
     animation: none;
   }
@@ -461,14 +426,7 @@
   }
 }
 
-/* ---------------------------------------------------------------------------
-   Print
-   ---------------------------------------------------------------------------
-   An issue sent to paper should come out as the thing the screen is imitating.
-   Everything interactive is furniture here: it can't be clicked on paper, so it
-   only takes up room. Colours are forced because the dark theme would otherwise
-   print a black page, and link destinations are spelled out because a printed
-   underline points nowhere. */
+/* print: forced black on white (dark mode), no chrome, link urls spelled out */
 @media print {
   @page {
     margin: 18mm 16mm;
@@ -498,7 +456,7 @@
     display: none !important;
   }
 
-  /* The paper panel becomes the sheet, so its card treatment is just ink. */
+  /* the paper panel becomes the sheet, so drop its card styling */
   article,
   main,
   main > div {
@@ -513,8 +471,7 @@
     --tw-ring-shadow: 0 0 #0000;
   }
 
-  /* Navigation links inside the article ("Back to latest", "All issues") point
-     nowhere on paper; the ones inside the prose are worth keeping. */
+  /* article nav links are useless on paper; prose links stay */
   article > div > a,
   a[href="/"],
   a[href="/archive"] {

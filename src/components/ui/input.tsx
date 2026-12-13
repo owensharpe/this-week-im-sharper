@@ -1,3 +1,9 @@
+/**
+ * Name: input.tsx
+ * Author: Owen Sharpe
+ * Description: Text input component from shadcn/ui.
+ */
+
 import * as React from "react"
 import { Input as InputPrimitive } from "@base-ui/react/input"
 

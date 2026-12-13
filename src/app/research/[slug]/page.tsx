@@ -1,3 +1,9 @@
+/**
+ * Name: page.tsx
+ * Author: Owen Sharpe
+ * Description: A single research write-up, with its summary, the paper as a PDF, and a link to the code.
+ */
+
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getAllPaperSlugs, getPaperBySlug } from "@/lib/papers";
@@ -104,9 +110,7 @@ export default async function PaperPage({
         </a>
       )}
 
-      {/* Only rendered when the markdown body has content; remark returns "" for
-          an empty file, and papers whose landing page is abstract-only are the
-          expected case. */}
+      {/* skipped for abstract-only papers; remark returns "" for an empty body */}
       {paper.notesHtml.trim() && (
         <div
           className="prose dark:prose-invert prose-neutral max-w-none mb-8

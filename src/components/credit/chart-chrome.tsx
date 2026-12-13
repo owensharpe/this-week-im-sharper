@@ -1,43 +1,87 @@
+/**
+ * Name: chart-chrome.tsx
+ * Author: Owen Sharpe
+ * Description: Everything around a Markets chart: the panel and its download buttons, tabs, toggle chips, time range controls, hero figure, legend, and section tabs.
+ */
+
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Download } from "lucide-react";
+import { FileSpreadsheet, ImageDown } from "lucide-react";
 
+import { downloadChartPng, saveBlob, type ChartImage } from "./chart-export";
 import { DatePicker } from "./date-picker";
-
-/** Everything around a chart: panel, tabs, toggles, range, big number, key. */
 
 const DAY = 86_400_000;
 
 export function ChartPanel({
   label,
   download,
+  image,
   className = "",
   children,
 }: {
-  /** Small descriptor at the top right, e.g. "Yield vs. maturity". */
+  /** small descriptor at the top right, e.g. "Yield vs. maturity" */
   label?: string;
   download?: { filename: string; rows: (string | number | null)[][] };
+  // adds a png button: draws the LineChart if there is one, else the panel's tables
+  image?: ChartImage;
   className?: string;
   children: React.ReactNode;
 }) {
+  const ref = useRef<HTMLElement>(null);
   return (
     <figure
+      ref={ref}
       className={`relative min-w-0 border px-4 pb-4 pt-4 sm:px-6 sm:pb-6 sm:pt-5 ${className}`}
       style={{ background: "var(--viz-panel)", borderColor: "var(--viz-border)", color: "var(--viz-ink)" }}
     >
-      {(label || download) && (
-        <div className="absolute right-4 top-4 flex items-center gap-3 sm:right-6 sm:top-5">
+      {(label || download || image) && (
+        <div data-export="skip" className="absolute right-4 top-4 flex items-center gap-3 sm:right-6 sm:top-5">
           {label && (
             <span className="hidden text-sm lg:inline" style={{ color: "var(--viz-muted)" }}>
               {label}
             </span>
           )}
-          {download && <DownloadButton {...download} />}
+          <div className="flex items-center gap-2">
+            {image && <ImageButton image={image} panel={ref} />}
+            {download && <DownloadButton {...download} />}
+          </div>
         </div>
       )}
       {children}
     </figure>
+  );
+}
+
+const ICON_BUTTON =
+  "grid size-8 place-items-center rounded-md border border-[color:var(--viz-border)] text-[color:var(--viz-muted)] transition-colors hover:text-[color:var(--viz-ink)]";
+
+function ImageButton({ image, panel }: { image: ChartImage; panel: React.RefObject<HTMLElement | null> }) {
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    if (!panel.current || busy) return;
+    setBusy(true);
+    try {
+      await downloadChartPng(panel.current, image);
+    } catch (err) {
+      console.error("chart image export failed", err);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <button
+      type="button"
+      onClick={save}
+      disabled={busy}
+      aria-busy={busy}
+      title="Download image (PNG)"
+      aria-label="Download as a PNG image"
+      className={`${ICON_BUTTON} ${busy ? "cursor-wait opacity-60" : ""}`}
+    >
+      <ImageDown className="size-4" strokeWidth={1.75} />
+    </button>
   );
 }
 
@@ -53,14 +97,8 @@ function DownloadButton({ filename, rows }: { filename: string; rows: (string | 
           .join(",")
       )
       .join("\n");
-    // The byte-order mark tells Excel the file is UTF-8, so labels like
-    // "1–3y" don't come out garbled.
-    const url = URL.createObjectURL(new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" }));
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = filename;
-    a.click();
-    URL.revokeObjectURL(url);
+    // byte-order mark tells excel it's utf-8, so "1–3y" isn't garbled
+    saveBlob(new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" }), filename);
   };
   return (
     <button
@@ -68,9 +106,9 @@ function DownloadButton({ filename, rows }: { filename: string; rows: (string | 
       onClick={save}
       title="Download data (CSV)"
       aria-label="Download chart data as CSV"
-      className="grid size-8 place-items-center rounded-md border border-[color:var(--viz-border)] text-[color:var(--viz-muted)] transition-colors hover:text-[color:var(--viz-ink)]"
+      className={ICON_BUTTON}
     >
-      <Download className="size-4" strokeWidth={1.75} />
+      <FileSpreadsheet className="size-4" strokeWidth={1.75} />
     </button>
   );
 }
@@ -78,11 +116,11 @@ function DownloadButton({ filename, rows }: { filename: string; rows: (string | 
 export interface TabItem {
   key: string;
   label: string;
-  /** Extra space before this item, to separate groups. */
+  /** extra space before this item, to separate groups */
   groupStart?: boolean;
 }
 
-/** Plain text tabs, one active: the active one in ink, the rest muted. */
+/** plain text tabs, one active: active in ink, the rest muted */
 export function ChartTabs({
   items,
   value,
@@ -133,10 +171,7 @@ export function ChartTabs({
   );
 }
 
-/**
- * Several on at once. A selected item shows the colour its series is drawn
- * in, so the toggles double as the legend.
- */
+/** multi-select; selected chips show their series colour and double as the legend */
 export function ToggleChips({
   items,
   colors,
@@ -145,10 +180,10 @@ export function ToggleChips({
   label,
 }: {
   items: TabItem[];
-  /** Colour for each selected key; absent keys are off. */
+  /** colour for each selected key; absent keys are off */
   colors: Record<string, string | undefined>;
   onToggle: (key: string) => void;
-  /** At the limit: unselected items are disabled. */
+  /** at the limit: unselected items are disabled */
   full: boolean;
   label: string;
 }) {
@@ -188,11 +223,7 @@ export function ToggleChips({
   );
 }
 
-/**
- * Selected keys with a colour slot each. A slot belongs to its key until the
- * key is turned off, so adding or removing one series never repaints the
- * others.
- */
+/** selected keys keep their colour slot until off, so toggles never repaint others */
 export function useSlots(max: number, initial: string[], minKeep = 0) {
   const [picked, setPicked] = useState(() => initial.slice(0, max).map((key, slot) => ({ key, slot })));
   const toggle = (key: string) =>
@@ -211,7 +242,7 @@ export function useSlots(max: number, initial: string[], minKeep = 0) {
 export interface RangePreset {
   key: string;
   label: string;
-  /** Days back from the latest point; "ytd" from the prior year-end; null for everything. */
+  /** days back from the latest point; "ytd" from prior year-end; null for all */
   days: number | "ytd" | null;
 }
 
@@ -234,13 +265,13 @@ function presetStart(p: RangePreset, min: number, max: number): number {
   return Math.max(min, max - p.days * DAY);
 }
 
-/** A time window: a preset, or any custom from/to (typed or dragged). */
+/** a time window: a preset, or custom from/to (typed or dragged) */
 export function useRange(min: number, max: number, initial = "MAX") {
   const [state, setState] = useState<{ preset: string | null; from: number; to: number }>(() => {
     const p = RANGE_PRESETS.find((r) => r.key === initial) ?? RANGE_PRESETS[RANGE_PRESETS.length - 1];
     return { preset: p.key, from: presetStart(p, min, max), to: max };
   });
-  // Presets follow the data's own bounds (a tab switch can change them).
+  // presets follow the data's own bounds (a tab switch can change them)
   const preset = RANGE_PRESETS.find((r) => r.key === state.preset);
   const from = preset ? presetStart(preset, min, max) : Math.max(min, state.from);
   const to = preset ? max : Math.min(max, state.to);
@@ -264,15 +295,16 @@ export function RangeControls({
   range: ReturnType<typeof useRange>;
   min: number;
   max: number;
-  /** Every close in the data, ascending: the only days the pickers offer. */
+  /** every close in the data, ascending: the only days the pickers offer */
   days: string[];
   presets?: RangePreset[];
 }) {
   const span = max - min;
-  // Only offer windows the data actually covers (plus Max).
+  // only offer windows the data covers (plus max)
   const shown = presets.filter((p) => p.days == null || p.days === "ytd" || p.days * DAY < span);
-  const fromDay = isoDay(range.from);
-  const toDay = isoDay(range.to);
+  // the window's first and last data days, not the raw preset bounds
+  const fromDay = days.find((d) => d >= isoDay(range.from)) ?? isoDay(range.from);
+  const toDay = days.filter((d) => d <= isoDay(range.to)).pop() ?? isoDay(range.to);
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
       <div role="group" aria-label="Time range" className="flex flex-wrap items-baseline gap-x-2.5">
@@ -315,14 +347,13 @@ export function RangeControls({
   );
 }
 
-/** The one big number a panel leads with, unit set small beside it. */
+/** the one big number a panel leads with, unit small beside it */
 export function HeroFigure({ value, unit, note }: { value: string; unit: string; note?: string }) {
   return (
     <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
       <span
         className="text-5xl leading-none tracking-tight sm:text-6xl"
-        // Not font-heading: the site steps that up to 800 in dark mode, and
-        // this wants Bodoni's regular cut at display size.
+        // not font-heading: dark mode steps it to 800; this wants bodoni regular
         style={{ fontFamily: "var(--font-bodoni), ui-serif, Georgia, serif", fontWeight: 400 }}
       >
         {value}
@@ -335,7 +366,7 @@ export function HeroFigure({ value, unit, note }: { value: string; unit: string;
   );
 }
 
-/** Dot keys, optionally with each series' latest value. */
+/** dot keys, optionally with each series' latest value */
 export function DotLegend({ items }: { items: { label: string; color: string; value?: string }[] }) {
   return (
     <ul className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
@@ -360,11 +391,7 @@ export interface SectionTab {
   figures: { label: string; value: string }[];
 }
 
-/**
- * The page's sections as tabs, each carrying its headline numbers. Every
- * panel stays in the HTML (inactive ones hidden), and the open tab rides in
- * the URL hash, so /markets#credit opens on credit.
- */
+/** section tabs with headline numbers; every panel renders, the url hash picks one */
 export function SectionTabs({ tabs, panels }: { tabs: SectionTab[]; panels: React.ReactNode[] }) {
   const [active, setActive] = useState(tabs[0]?.key);
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -386,7 +413,7 @@ export function SectionTabs({ tabs, panels }: { tabs: SectionTab[]; panels: Reac
 
   return (
     <div>
-      <div role="tablist" aria-label="Sections" className="grid grid-cols-3 border-b">
+      <div role="tablist" aria-label="Sections" className="grid grid-cols-2 gap-y-3 border-b md:grid-cols-4">
         {tabs.map((tab, i) => {
           const on = tab.key === active;
           return (

@@ -1,3 +1,9 @@
+/**
+ * Name: theme-provider.tsx
+ * Author: Owen Sharpe
+ * Description: Light, dark, or system theme state, saved in local storage and applied as a class on the page root.
+ */
+
 "use client";
 
 import { createContext, useContext, useEffect, useState } from "react";

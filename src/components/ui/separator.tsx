@@ -1,3 +1,9 @@
+/**
+ * Name: separator.tsx
+ * Author: Owen Sharpe
+ * Description: Horizontal or vertical rule component from shadcn/ui.
+ */
+
 "use client"
 
 import { Separator as SeparatorPrimitive } from "@base-ui/react/separator"

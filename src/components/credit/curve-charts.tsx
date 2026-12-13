@@ -1,17 +1,21 @@
+/**
+ * Name: curve-charts.tsx
+ * Author: Owen Sharpe
+ * Description: The nominal versus real Treasury yield chart with breakevens shaded, and the investment grade spread curve by maturity.
+ */
+
 "use client";
 
 import { useMemo } from "react";
 
 import type { Curve, MaturityBucket } from "@/lib/credit";
 import { ChartPanel, DotLegend, ToggleChips, useSlots } from "./chart-chrome";
+import { SOURCES } from "./chart-export";
 import { bp, formatDay, pct } from "./format";
 import { LineChart, type ChartSeries } from "./line-chart";
 import { INK, MAX_SERIES, SLOTS } from "./palette";
 
-/**
- * Nominal and real par yields across maturities, with the gap between them
- * (breakeven inflation) shaded.
- */
+/** nominal vs real par yields; the gap (breakeven inflation) is shaded */
 export function RealYieldChart({ nominal, real }: { nominal: Curve; real: Curve }) {
   const x = useMemo(() => real.years.map((y) => Math.log(y)), [real.years]);
   const nominalAtReal = real.tenors.map((t) => nominal.yields[nominal.tenors.indexOf(t)] ?? null);
@@ -37,8 +41,14 @@ export function RealYieldChart({ nominal, real }: { nominal: Curve; real: Curve 
           }),
         ],
       }}
+      image={{
+        filename: `treasury-nominal-real-curve-${real.date}`,
+        title: "Treasury Real Yields and Breakevens",
+        subtitle: `Nominal and TIPS par yields by maturity, ${formatDay(real.date, "long")}`,
+        source: SOURCES.treasury,
+      }}
     >
-      <div className="pr-12">
+      <div className="pr-22">
         <DotLegend
           items={[
             { label: "Nominal", color: INK, value: at10 >= 0 ? `10Y ${pct(n10)}` : undefined },
@@ -60,7 +70,7 @@ export function RealYieldChart({ nominal, real }: { nominal: Curve; real: Curve 
           unit="pct"
           height={290}
           dots
-          band={{ upper: "nominal", lower: "real", color: "var(--viz-3)" }}
+          band={{ upper: "nominal", lower: "real", color: "var(--viz-3)", label: "Breakeven" }}
           difference={{ a: "nominal", b: "real", label: "Breakeven" }}
           minTickGap={30}
           yTitle="Yield (%)"
@@ -80,7 +90,7 @@ const IG_WINDOWS: Record<string, string> = {
   "1Y": "1 year ago",
 };
 
-/** The IG spread curve by maturity, today against up to four earlier dates. */
+/** ig spread curve by maturity, today vs up to four earlier dates */
 export function IgSpreadCurve({ buckets, asOf }: { buckets: MaturityBucket[]; asOf: string }) {
   const available = Object.keys(IG_WINDOWS).filter((w) => buckets.some((b) => b.comparisons_bp[w] != null));
   const slots = useSlots(MAX_SERIES, available.includes("1Y") ? ["1Y"] : available.slice(0, 1));
@@ -106,8 +116,14 @@ export function IgSpreadCurve({ buckets, asOf }: { buckets: MaturityBucket[]; as
           ...buckets.map((b) => [b.label, b.oas_bp, ...slots.picked.map(({ key }) => b.comparisons_bp[key] ?? null)]),
         ],
       }}
+      image={{
+        filename: `ice-ig-spread-curve-${asOf}`,
+        title: "Investment Grade Spread Curve",
+        subtitle: `Option-adjusted spread of the ICE BofA US Corporate Index by maturity, ${formatDay(asOf, "long")}`,
+        source: SOURCES.ice,
+      }}
     >
-      <div className="pr-12">
+      <div className="pr-22">
         <ToggleChips
           items={available.map((w) => ({ key: w, label: w }))}
           colors={Object.fromEntries(slots.picked.map(({ key, slot }) => [key, SLOTS[slot]]))}

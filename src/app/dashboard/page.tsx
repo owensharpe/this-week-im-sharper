@@ -1,3 +1,9 @@
+/**
+ * Name: page.tsx
+ * Author: Owen Sharpe
+ * Description: The digest dashboard, opening on the latest day's clustered news.
+ */
+
 import { DayView } from "@/components/dashboard/day-view";
 import {
   collectTags,

@@ -1,3 +1,9 @@
+/**
+ * Name: saved-client.tsx
+ * Author: Owen Sharpe
+ * Description: The saved clusters list, read from local storage and sorted by the day each one came from.
+ */
+
 "use client";
 
 import Link from "next/link";
@@ -20,7 +26,7 @@ export function SavedClient() {
   const { isRead, toggleRead } = useReadClusters();
   const { saved, isSaved, toggleSave } = useSavedClusters();
 
-  // Newest source-date first.
+  // newest source date first
   const ordered = useMemo(
     () => [...saved].sort((a, b) => b.savedDate.localeCompare(a.savedDate)),
     [saved]

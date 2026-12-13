@@ -1,19 +1,29 @@
+/**
+ * Name: page.tsx
+ * Author: Owen Sharpe
+ * Description: The Markets page, with Treasury, credit spread, weekly snapshot, and macro tabs built from content/credit/latest.json.
+ */
+
 import { Separator } from "@/components/ui/separator";
 import { SectionTabs, type SectionTab } from "@/components/credit/chart-chrome";
 import { IgSpreadCurve, RealYieldChart } from "@/components/credit/curve-charts";
-import { bp, formatDay, pct, signedBp, signedPct } from "@/components/credit/format";
+import { SOURCES } from "@/components/credit/chart-export";
+import { bp, formatDay, macroValue, pct, signedBp, signedPct } from "@/components/credit/format";
 import { HistoryPanel, type HistoryItem } from "@/components/credit/history-panel";
+import { MacroChart } from "@/components/credit/macro-chart";
+import { MacroTable } from "@/components/credit/macro-table";
+import { PolicyPanel } from "@/components/credit/policy-panel";
 import { SlopePanel } from "@/components/credit/slopes";
 import { WeeklySnapshot } from "@/components/credit/snapshot";
 import { SpreadsTable } from "@/components/credit/spreads-table";
 import { CurveTable, IgCurveTable, RealYieldTable } from "@/components/credit/tables";
 import { YieldCurve } from "@/components/credit/yield-curve";
-import { getMarketsSnapshot, type Credit, type Rates } from "@/lib/credit";
+import { getMarketsSnapshot, type Credit, type Macro, type Policy, type Rates } from "@/lib/credit";
 
 export const metadata = {
   title: "Markets - This Week I'm Sharper",
   description:
-    "Rates and credit: the Treasury curve, corporate bond spreads and returns by rating, updated every weekday.",
+    "Rates, credit and the economy: the Treasury curve, corporate bond spreads and returns by rating, and the latest macro data, updated every weekday.",
 };
 
 function SectionHead({ title, note }: { title: string; note?: React.ReactNode }) {
@@ -25,14 +35,14 @@ function SectionHead({ title, note }: { title: string; note?: React.ReactNode })
   );
 }
 
-/** A chart and its table side by side, the same height. */
+/** chart and its table side by side at equal height */
 function Pair({ children }: { children: React.ReactNode }) {
   return (
     <div className="grid items-stretch gap-5 lg:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">{children}</div>
   );
 }
 
-function TreasuriesTab({ rates }: { rates: Rates }) {
+function TreasuriesTab({ rates, policy }: { rates: Rates; policy: Policy | null }) {
   return (
     <div className="space-y-16">
       <section>
@@ -42,6 +52,16 @@ function TreasuriesTab({ rates }: { rates: Rates }) {
           <CurveTable curve={rates.nominal} />
         </Pair>
       </section>
+
+      {policy && policy.dates.length > 1 && (
+        <section>
+          <SectionHead
+            title="Policy Rate"
+            note="The Fed's target range for overnight lending."
+          />
+          <PolicyPanel policy={policy} />
+        </section>
+      )}
 
       {rates.replay.dates.length > 1 && (
         <section>
@@ -83,6 +103,30 @@ function CreditTab({ credit }: { credit: Credit }) {
       values: b.oas_history_bp,
     }));
   const maturity = credit.maturity.filter((m) => m.oas_bp != null);
+  // us ig and hy for reference, then europe, then emerging markets
+  const world: HistoryItem[] = [
+    ...credit.buckets
+      .filter((b) => b.is_index && b.oas_bp != null)
+      .map((b) => ({
+        key: `US${b.key}`,
+        label: `US ${b.key}`,
+        unitLabel: `bp over Treasuries, ${b.label}`,
+        seriesLabel: `${b.label} OAS (bp)`,
+        dates: credit.dates,
+        values: b.oas_history_bp,
+      })),
+    ...(credit.global_spreads ?? [])
+      .filter((g) => g.oas_bp != null)
+      .map((g) => ({
+        key: g.key,
+        label: GLOBAL_CHIPS[g.key] ?? g.label,
+        groupStart: g.key === "EUHY" || g.key === "EM",
+        unitLabel: `bp over government bonds, ${g.label}`,
+        seriesLabel: `${g.label} OAS (bp)`,
+        dates: credit.dates,
+        values: g.oas_history_bp,
+      })),
+  ];
 
   return (
     <div className="space-y-16">
@@ -108,6 +152,11 @@ function CreditTab({ credit }: { credit: Credit }) {
             goodWhen="down"
             filePrefix="ice-oas"
             chipsLabel="Ratings"
+            image={{
+              title: "Corporate Bond Spreads by Rating",
+              description: "ICE BofA option-adjusted spreads over Treasuries",
+              source: SOURCES.ice,
+            }}
           />
         </section>
       )}
@@ -124,14 +173,91 @@ function CreditTab({ credit }: { credit: Credit }) {
           </Pair>
         </section>
       )}
+
+      {world.some((w) => w.key === "EUHY" || w.key.startsWith("EM")) && (
+        <section>
+          <SectionHead
+            title="Global Spreads"
+            note="US credit next to European high yield and emerging market corporates."
+          />
+          <HistoryPanel
+            items={world}
+            defaultKeys={["USHY", "EUHY"].filter((k) => world.some((w) => w.key === k))}
+            indexable
+            measurePercent
+            goodWhen="down"
+            filePrefix="ice-global-oas"
+            chipsLabel="Indices"
+            image={{
+              title: "Global Credit Spreads",
+              description: "ICE BofA option-adjusted spreads, US, euro and emerging market indices",
+              source: SOURCES.ice,
+            }}
+          />
+        </section>
+      )}
     </div>
   );
 }
 
-function tabsFor(rates: Rates | null, credit: Credit | null): SectionTab[] {
+/** short chip names for the ice indices outside the us */
+const GLOBAL_CHIPS: Record<string, string> = {
+  EUHY: "Euro HY",
+  EM: "EM",
+  EMHG: "EM HG",
+  EMHY: "EM HY",
+};
+
+function MacroTab({ macro }: { macro: Macro }) {
+  const pick = (keys: string[]) =>
+    keys.map((k) => macro.indicators.find((i) => i.key === k)).filter((i) => i != null && i.dates.length > 1) as Macro["indicators"];
+  const inflation = pick(["CPI", "CORE_CPI", "CORE_PCE", "AHE"]);
+  const activity = pick(["PAYROLLS", "UNRATE", "CLAIMS", "OPENINGS", "GDP", "RETAIL"]);
+  return (
+    <div className="space-y-16">
+      <section>
+        <SectionHead
+          title="Latest Prints"
+          note="The newest release of each indicator from BLS, BEA, the Census Bureau and the Labor Department."
+        />
+        <MacroTable macro={macro} />
+      </section>
+
+      {inflation.length > 0 && (
+        <section>
+          <SectionHead title="Inflation and Wages" note="Change from a year earlier, monthly." />
+          <MacroChart
+            items={inflation}
+            defaultKeys={["CPI", "CORE_CPI", "CORE_PCE"].filter((k) => inflation.some((i) => i.key === k))}
+            multi
+            title="U.S. Inflation and Wage Growth"
+            description="Year-over-year change, seasonally adjusted. Monthly"
+            filePrefix="macro-inflation"
+            chipsLabel="Inflation measures"
+          />
+        </section>
+      )}
+
+      {activity.length > 0 && (
+        <section>
+          <SectionHead title="Jobs and Growth" note="The country's performance." />
+          <MacroChart
+            items={activity}
+            defaultKeys={[activity.some((i) => i.key === "PAYROLLS") ? "PAYROLLS" : activity[0].key]}
+            filePrefix="macro"
+            chipsLabel="Indicators"
+          />
+        </section>
+      )}
+    </div>
+  );
+}
+
+function tabsFor(rates: Rates | null, credit: Credit | null, macro: Macro | null): SectionTab[] {
   const i10 = rates ? rates.nominal.tenors.indexOf("10Y") : -1;
   const slope = rates?.slopes.find((s) => s.key === "2s10s");
   const bucket = (key: string) => credit?.buckets.find((b) => b.key === key);
+  const indicator = (key: string) => macro?.indicators.find((i) => i.key === key);
   return [
     {
       key: "treasuries",
@@ -157,6 +283,14 @@ function tabsFor(rates: Rates | null, credit: Credit | null): SectionTab[] {
         { label: "IG", value: withPct(bucket("IG")?.weekly_returns_pct?.[0]) },
       ],
     },
+    {
+      key: "macro",
+      label: "Macro",
+      figures: [
+        { label: "CPI", value: macroValue(indicator("CPI")?.latest, "pct") },
+        { label: "Jobless", value: macroValue(indicator("UNRATE")?.latest, "pct") },
+      ],
+    },
   ];
 }
 
@@ -172,13 +306,15 @@ export default function MarketsPage() {
   const snapshot = getMarketsSnapshot();
   const rates = snapshot?.rates ?? null;
   const credit = snapshot?.credit ?? null;
+  const macro = snapshot?.macro ?? null;
+  const policy = snapshot?.policy ?? null;
 
   return (
     <div className="max-w-6xl mx-auto px-4 py-12 animate-fade-up">
       <p className="text-xs font-mono tracking-[0.3em] uppercase text-brand mb-3">Markets</p>
       <h2 className="font-heading text-3xl font-bold tracking-tight mb-2">Rates &amp; Credit</h2>
       <p className="text-muted-foreground mb-3 max-w-2xl">
-        Treasury and corporate credit data refreshed every weekday from Treasury and ICE data.
+        Treasury, corporate credit and macro data, refreshed from Treasury, ICE and FRED.
       </p>
       {(rates || credit) && (
         <p className="mb-8 font-mono text-[11px] uppercase tracking-wider text-muted-foreground">
@@ -194,9 +330,9 @@ export default function MarketsPage() {
       ) : (
         <div className="space-y-16">
           <SectionTabs
-            tabs={tabsFor(rates, credit)}
+            tabs={tabsFor(rates, credit, macro)}
             panels={[
-              rates ? <TreasuriesTab key="t" rates={rates} /> : <Unavailable key="t" what="Treasury yields" />,
+              rates ? <TreasuriesTab key="t" rates={rates} policy={policy} /> : <Unavailable key="t" what="Treasury yields" />,
               credit ? <CreditTab key="c" credit={credit} /> : <Unavailable key="c" what="Credit spreads" />,
               credit && (credit.weeks?.length ?? 0) > 0 ? (
                 <section key="w">
@@ -206,6 +342,7 @@ export default function MarketsPage() {
               ) : (
                 <Unavailable key="w" what="Weekly figures" />
               ),
+              macro ? <MacroTab key="m" macro={macro} /> : <Unavailable key="m" what="Macro figures" />,
             ]}
           />
 

@@ -1,3 +1,9 @@
+/**
+ * Name: page.tsx
+ * Author: Owen Sharpe
+ * Description: The digest dashboard for one past day, prerendered for every date that has a digest.
+ */
+
 import { notFound } from "next/navigation";
 
 import { DayView } from "@/components/dashboard/day-view";

@@ -1,22 +1,14 @@
+/**
+ * Name: newsprint.tsx
+ * Author: Owen Sharpe
+ * Description: The halftone dot texture behind every page, with a brighter patch that follows the cursor.
+ */
+
 "use client";
 
 import { useEffect, useRef } from "react";
 
-/**
- * The halftone screen behind every page, and the light that moves over it.
- *
- * Three layers share one dot grid: a faint base that is always there, a
- * brighter copy revealed only in a soft circle around the cursor, and (inside
- * the masthead, rendered separately) a denser patch. All of them are fixed to
- * the viewport, so the grids stay registered with each other rather than
- * drifting apart and interfering.
- *
- * Deliberately a printing texture rather than the particle field this effect
- * usually turns into, since the rest of the site is a newspaper.
- *
- * Nothing here runs without a real pointer, so phones get the flat screen and
- * no listeners at all.
- */
+/** halftone layers fixed to the viewport so their dot grids stay registered */
 export function Newsprint() {
   const ref = useRef<HTMLDivElement>(null);
 
@@ -29,9 +21,7 @@ export function Newsprint() {
     let frame = 0;
     let pending: { x: number; y: number } | null = null;
 
-    // Pointer events fire far faster than the screen repaints, and each one
-    // only writes two custom properties, so they are coalesced into one write
-    // per frame rather than thrashing style recalc.
+    // coalesce pointer moves into one style write per frame
     const flush = () => {
       frame = 0;
       if (!pending) return;
@@ -39,8 +29,7 @@ export function Newsprint() {
       element.style.setProperty("--my", `${pending.y}px`);
     };
 
-    // The layer is fixed to the viewport, so client coordinates are already in
-    // its space and no measuring is needed as the page scrolls.
+    // layer is viewport-fixed, so client coords need no scroll math
     const onMove = (event: PointerEvent) => {
       pending = { x: event.clientX, y: event.clientY };
       if (!frame) frame = requestAnimationFrame(flush);

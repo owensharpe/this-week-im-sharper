@@ -1,4 +1,6 @@
-"""What the snapshot pulls: Treasury tenors, and the ICE BofA series on FRED."""
+"""What the snapshot pulls: Treasury tenors, the ICE BofA series on FRED, the
+Fed's target range with EFFR and SOFR, and the macro indicators FRED
+republishes from BLS, BEA, Census and Labor."""
 
 from __future__ import annotations
 
@@ -97,3 +99,59 @@ MATURITY_BUCKETS: list[tuple[str, str, str]] = [
     ("10-15Y", "10–15y", "BAMLC7A0C1015Y"),
     ("15Y+", "15y+", "BAMLC8A0C15PY"),
 ]
+
+# (key, label, FRED id): ICE BofA spread indices outside the US, to set
+# against US credit. FRED carries no euro investment grade index.
+GLOBAL_SPREADS: list[tuple[str, str, str]] = [
+    ("EUHY", "Euro High Yield", "BAMLHE00EHYIOAS"),
+    ("EM", "EM Corporate", "BAMLEMCBPIOAS"),
+    ("EMHG", "EM High Grade", "BAMLEMIBHGCRPIOAS"),
+    ("EMHY", "EM High Yield", "BAMLEMHBHYCRPIOAS"),
+]
+
+# How many calendar years of macro history the charts get. One more year is
+# pulled so the first year-over-year change has something to compare with.
+MACRO_YEARS = 10
+
+
+@dataclass(frozen=True)
+class MacroSpec:
+    key: str
+    label: str
+    group: str  # "Inflation", "Labor" or "Growth"
+    series_id: str
+    # "yoy" and "mom" are percent changes, "diff" the change in level, and
+    # "level" the published value times `scale`.
+    transform: str
+    measure: str  # how the figure is quoted, e.g. "y/y"; "" for a plain level
+    unit: str  # "pct", or "k" for thousands
+    frequency: str  # "weekly", "monthly" or "quarterly"
+    source: str
+    scale: float = 1.0
+
+
+# All seasonally adjusted, as the agencies headline them. Claims come from
+# the Labor Department in persons, hence the scale to thousands.
+MACRO_INDICATORS: list[MacroSpec] = [
+    MacroSpec("CPI", "CPI", "Inflation", "CPIAUCSL", "yoy", "y/y", "pct", "monthly", "BLS"),
+    MacroSpec("CPI_MOM", "CPI", "Inflation", "CPIAUCSL", "mom", "m/m", "pct", "monthly", "BLS"),
+    MacroSpec("CORE_CPI", "Core CPI", "Inflation", "CPILFESL", "yoy", "y/y", "pct", "monthly", "BLS"),
+    MacroSpec("CORE_CPI_MOM", "Core CPI", "Inflation", "CPILFESL", "mom", "m/m", "pct", "monthly", "BLS"),
+    MacroSpec("CORE_PCE", "Core PCE prices", "Inflation", "PCEPILFE", "yoy", "y/y", "pct", "monthly", "BEA"),
+    MacroSpec("PAYROLLS", "Nonfarm payrolls", "Labor", "PAYEMS", "diff", "m/m change", "k", "monthly", "BLS"),
+    MacroSpec("UNRATE", "Unemployment rate", "Labor", "UNRATE", "level", "", "pct", "monthly", "BLS"),
+    MacroSpec("AHE", "Average hourly earnings", "Labor", "CES0500000003", "yoy", "y/y", "pct", "monthly", "BLS"),
+    MacroSpec("OPENINGS", "Job openings", "Labor", "JTSJOL", "level", "", "k", "monthly", "BLS"),
+    MacroSpec("CLAIMS", "Initial jobless claims", "Labor", "ICSA", "level", "", "k", "weekly", "Labor Department", 0.001),
+    MacroSpec("GDP", "Real GDP", "Growth", "A191RL1Q225SBEA", "level", "q/q annualized", "pct", "quarterly", "BEA"),
+    MacroSpec("RETAIL", "Retail sales", "Growth", "RSAFS", "mom", "m/m", "pct", "monthly", "Census Bureau"),
+]
+
+# The Fed's target range and the two overnight rates that trade around it.
+# FRED carries the range as an upper and a lower bound for every calendar
+# day; EFFR and SOFR are business days, and SOFR only began in April 2018.
+POLICY_UPPER = "DFEDTARU"
+POLICY_LOWER = "DFEDTARL"
+EFFR = "EFFR"
+SOFR = "SOFR"
+POLICY_YEARS = 10

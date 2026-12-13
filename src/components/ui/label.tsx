@@ -1,3 +1,9 @@
+/**
+ * Name: label.tsx
+ * Author: Owen Sharpe
+ * Description: Form label component from shadcn/ui.
+ */
+
 "use client"
 
 import * as React from "react"
