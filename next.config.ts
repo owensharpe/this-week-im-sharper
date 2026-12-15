@@ -1,6 +1,13 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // the trimmed digests from scripts/slim-digests.mjs, for pages that render at
+  // request time (the hourly home page, older dashboard days). file tracing skips
+  // gitignored files, so they're named here or the server would have none
+  outputFileTracingIncludes: {
+    "/**": ["./generated/digests/**/*"],
+  },
+
   // Deliberately not `output: "export"`. Every page here is still statically
   // generated at build time, but a plain export additionally refuses to build
   // a dynamic route that yields no paths, so an empty content/papers would

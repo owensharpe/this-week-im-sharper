@@ -17,6 +17,9 @@
 /.next/
 /out/
 
+# trimmed digests the site reads, written by scripts/slim-digests.mjs
+/generated/
+
 # production
 /build
 

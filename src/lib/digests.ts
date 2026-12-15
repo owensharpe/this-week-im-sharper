@@ -1,24 +1,23 @@
 /**
  * Name: digests.ts
  * Author: Owen Sharpe
- * Description: Types for the daily digest JSON files, and helpers that read them from content/digests at build time.
+ * Description: Types for the daily digests, and helpers that read the trimmed copies scripts/slim-digests.mjs writes to generated/digests. The full files in content/digests are never read here, which keeps them out of the server bundle.
  */
 
 import fs from "fs";
 import path from "path";
 
+// only the fields the site shows; the full files also carry description and fetched_from
 export interface DigestArticle {
   id: string;
   title: string;
-  description: string;
   url: string;
   source: string;
   published_at: string;
-  fetched_from: "newsapi" | "rss" | "finnhub";
 }
 
 /** `llm` is real prose, `singleton` a lone rss blurb, `stub` the out-of-quota bullet fallback.
- *  only `llm` clusters read as prose, so only those render */
+ *  only `llm` clusters read as prose, so the trimmed copies keep only those */
 export type BriefingSource = "llm" | "singleton" | "stub";
 
 export interface DigestCluster {
@@ -40,22 +39,14 @@ export interface DailyDigest {
   notes?: string | null;
 }
 
-const digestsDirectory = path.join(process.cwd(), "content/digests");
-
-/** real llm briefings only. files missing `briefing_source` predate backfill_briefing_source.py,
- *  so shape decides: stubs are bullets, one-article clusters never hit the llm */
-function isRealBriefing(cluster: DigestCluster): boolean {
-  if (cluster.briefing_source) return cluster.briefing_source === "llm";
-  return cluster.articles.length > 1 && !cluster.briefing.trimStart().startsWith("- ");
-}
+// trimmed copies; npm run dev and npm run build write them first
+const digestsDirectory = path.join(process.cwd(), "generated/digests");
 
 function readJson(file: string): DailyDigest | null {
   try {
-    const raw = fs.readFileSync(file, "utf8");
-    const digest = JSON.parse(raw) as DailyDigest;
-    // filter here so every consumer sees the same set.
+    // already filtered to real briefings by the script.
     // article_count / source_count stay raw: they describe the crawl, not the screen
-    return { ...digest, clusters: digest.clusters.filter(isRealBriefing) };
+    return JSON.parse(fs.readFileSync(file, "utf8")) as DailyDigest;
   } catch {
     return null;
   }
@@ -63,7 +54,13 @@ function readJson(file: string): DailyDigest | null {
 
 /** all digest dates (yyyy-mm-dd), newest first */
 export function getAllDigestDates(): string[] {
-  if (!fs.existsSync(digestsDirectory)) return [];
+  if (!fs.existsSync(digestsDirectory)) {
+    const msg = "no generated/digests folder: run npm run dev or npm run build, which write it first";
+    // a build without it would ship an empty dashboard, so stop the deploy instead
+    if (process.env.NEXT_PHASE === "phase-production-build") throw new Error(msg);
+    console.warn(msg);
+    return [];
+  }
   return fs
     .readdirSync(digestsDirectory)
     .filter((name) => /^\d{4}-\d{2}-\d{2}\.json$/.test(name))
