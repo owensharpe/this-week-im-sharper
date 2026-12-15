@@ -19,6 +19,8 @@ export interface ChartSeries {
   /** drawn on top; the series the chart is about */
   strong?: boolean;
   width?: number;
+  /** latest reading, shown beside the png legend */
+  latest?: string;
 }
 
 export interface Tick {
@@ -367,7 +369,7 @@ export function LineChart({
         // read by the png export
         data-chart=""
         data-legend={JSON.stringify([
-          ...series.map((s) => ({ label: s.label, color: s.color })),
+          ...series.map((s) => ({ label: s.label, color: s.color, value: s.latest })),
           ...(band?.label ? [{ label: band.label, color: band.color, opacity: 0.45 }] : []),
         ])}
         onPointerDown={(e) => {

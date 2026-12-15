@@ -55,16 +55,24 @@ export function PolicyPanel({ policy }: { policy: Policy }) {
   const effr = keep.map((i) => policy.effr_pct[i]);
   const sofr = keep.map((i) => policy.sofr_pct[i]);
   const bounds = rangeOn(policy.moves, dates);
+  const lastEffr = latest(policy.dates, policy.effr_pct);
+  const lastSofr = latest(policy.dates, policy.sofr_pct);
+  const reading = (r: ReturnType<typeof latest>) => (r ? `${pct(r.value)}, ${formatDay(r.date)}` : undefined);
   const series: ChartSeries[] = [
-    { key: "EFFR", label: "Effective fed funds rate", values: effr, color: INK, width: 1.5, strong: true },
-    ...(sofr.some((v) => v != null) ? [{ key: "SOFR", label: "SOFR", values: sofr, color: SLOTS[0], width: 1.5 }] : []),
+    { key: "EFFR", label: "Effective fed funds rate", values: effr, color: INK, width: 1.5, strong: true, latest: reading(lastEffr) },
+    ...(sofr.some((v) => v != null)
+      ? [{ key: "SOFR", label: "SOFR", values: sofr, color: SLOTS[0], width: 1.5, latest: reading(lastSofr) }]
+      : []),
   ];
 
   const move = policy.moves.length > 1 ? policy.moves[policy.moves.length - 1] : null;
   const before = policy.moves.length > 1 ? policy.moves[policy.moves.length - 2] : null;
   const change = move && before ? (move.upper_pct - before.upper_pct) * 100 : null;
-  const lastEffr = latest(policy.dates, policy.effr_pct);
-  const lastSofr = latest(policy.dates, policy.sofr_pct);
+  const hero = {
+    value: corridor(policy.target_lower_pct, policy.target_upper_pct),
+    unit: "Fed funds target range",
+    note: move && change ? `${signedBp(change)} bp, effective ${formatDay(move.date, "long")}` : undefined,
+  };
   const first = dates[0];
   const last = dates[dates.length - 1];
   const span = first && last ? `${formatDay(first, "long")} to ${formatDay(last, "long")}` : "";
@@ -83,21 +91,18 @@ export function PolicyPanel({ policy }: { policy: Policy }) {
         title: "Fed Funds Target Range, EFFR and SOFR",
         subtitle: span ? `Overnight rates in percent. Daily, ${span}` : "Overnight rates in percent",
         source: SOURCES.policy,
+        figure: hero,
       }}
     >
       <div className="pr-22">
-        <HeroFigure
-          value={corridor(policy.target_lower_pct, policy.target_upper_pct)}
-          unit="Fed funds target range"
-          note={move && change ? `${signedBp(change)} bp, effective ${formatDay(move.date, "long")}` : undefined}
-        />
+        <HeroFigure {...hero} />
       </div>
 
       <div className="mt-4">
         <DotLegend
           items={[
-            ...(lastEffr ? [{ label: "EFFR", color: INK, value: `${pct(lastEffr.value)}, ${formatDay(lastEffr.date)}` }] : []),
-            ...(lastSofr ? [{ label: "SOFR", color: SLOTS[0], value: `${pct(lastSofr.value)}, ${formatDay(lastSofr.date)}` }] : []),
+            ...(lastEffr ? [{ label: "EFFR", color: INK, value: reading(lastEffr) }] : []),
+            ...(lastSofr ? [{ label: "SOFR", color: SLOTS[0], value: reading(lastSofr) }] : []),
             { label: "Target range", color: `color-mix(in oklch, ${RANGE_COLOR} 45%, var(--viz-panel))` },
           ]}
         />

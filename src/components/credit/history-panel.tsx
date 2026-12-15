@@ -125,17 +125,31 @@ export function HistoryPanel({
     return { item, color, raw, values, first, last: lastValue };
   });
   const indexed = mode === "indexed" && indexable;
+
+  const since = dates.length ? formatDay(dates[0], "long") : "";
+  const changeNote = (l: (typeof lines)[number]) =>
+    l.first != null && l.last != null ? `${signedBp(l.last - l.first)} bp since ${since}` : undefined;
+  // one line leads with its level; several each carry level and change in the legend
+  const hero =
+    lines.length === 1
+      ? {
+          value: lines[0].last != null ? signedOrPlain(lines[0].last, zero) : "–",
+          unit: lines[0].item.unitLabel,
+          note: changeNote(lines[0]),
+        }
+      : null;
+  const legendValue = (l: (typeof lines)[number]) =>
+    l.last != null ? `${signedOrPlain(l.last, zero)} bp, ${signedBp(l.first != null ? l.last - l.first : null)}` : undefined;
+  const legendNote = `Latest level, then the change in bp since ${since}.`;
+
   const series: ChartSeries[] = lines.map((l) => ({
     key: l.item.key,
     label: indexed ? `${l.item.label} (start = 100)` : l.item.seriesLabel,
     values: indexed ? l.values : l.raw,
     color: l.color,
     width: lines.length === 1 ? 1.5 : 2,
+    latest: hero ? undefined : legendValue(l),
   }));
-
-  const since = dates.length ? formatDay(dates[0], "long") : "";
-  const changeNote = (l: (typeof lines)[number]) =>
-    l.first != null && l.last != null ? `${signedBp(l.last - l.first)} bp since ${since}` : undefined;
 
   return (
     <ChartPanel
@@ -150,6 +164,8 @@ export function HistoryPanel({
           ? `${image.description}${indexed ? ", indexed to 100 at the start" : ""}. Daily closes, ${since} to ${formatDay(dates[dates.length - 1], "long")}`
           : image.description,
         source: image.source,
+        figure: hero && lines[0].last != null ? hero : undefined,
+        legendNote: hero ? undefined : legendNote,
       }}
     >
       <div className="pr-22">
@@ -174,23 +190,13 @@ export function HistoryPanel({
       </div>
 
       <div className="mt-5">
-        {lines.length === 1 ? (
-          <HeroFigure
-            value={lines[0].last != null ? signedOrPlain(lines[0].last, zero) : "–"}
-            unit={lines[0].item.unitLabel}
-            note={changeNote(lines[0])}
-          />
+        {hero ? (
+          <HeroFigure {...hero} />
         ) : (
           <>
-            <DotLegend
-              items={lines.map((l) => ({
-                label: l.item.label,
-                color: l.color,
-                value: l.last != null ? `${signedOrPlain(l.last, zero)} bp, ${signedBp(l.first != null ? l.last - l.first : null)}` : undefined,
-              }))}
-            />
+            <DotLegend items={lines.map((l) => ({ label: l.item.label, color: l.color, value: legendValue(l) }))} />
             <p className="mt-1 text-xs" style={{ color: "var(--viz-muted)" }}>
-              Latest level, then the change in bp since {since}.
+              {legendNote}
             </p>
           </>
         )}

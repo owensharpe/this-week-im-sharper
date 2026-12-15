@@ -13,6 +13,10 @@ export interface ChartImage {
   subtitle?: string;
   // a credit line, e.g. one of SOURCES
   source: string;
+  // the panel's hero figure, drawn big above the plot
+  figure?: { value: string; unit: string; note?: string };
+  // small line under the legend saying what its values are
+  legendNote?: string;
 }
 
 // credit lines for the png footer
@@ -29,6 +33,8 @@ export interface LegendEntry {
   color: string;
   // for a shaded band rather than a line
   opacity?: number;
+  // latest reading, after the label
+  value?: string;
 }
 
 // every chart color token
@@ -113,13 +119,16 @@ async function compose(body: Body, image: ChartImage) {
     }
   }
 
+  // latest values in the legend and the figure note
+  const valueText = { family: fam.mono, size: 11, weight: 400, fill: "var(--viz-muted)" };
   const legend = body.legend;
   if (legend.length) {
     const style = { family: fam.body, size: 13, weight: 400, fill: "var(--viz-ink)" };
     let x = pad;
     let row = y + 22;
     for (const item of legend) {
-      const w = 16 + measure(item.label, style);
+      const labelW = measure(item.label, style);
+      const w = 16 + labelW + (item.value ? 7 + measure(item.value, valueText) : 0);
       if (x > pad && x + w > right) {
         x = pad;
         row += 20;
@@ -128,9 +137,41 @@ async function compose(body: Body, image: ChartImage) {
         `<circle cx="${x + 5}" cy="${row}" r="5" fill="${item.color}" fill-opacity="${item.opacity ?? 1}"/>`,
         text(item.label, x + 16, row, style, "0.35em")
       );
+      if (item.value) parts.push(text(item.value, x + 16 + labelW + 7, row, valueText, "0.35em"));
       x += w + 18;
     }
     y = row + 6;
+    if (image.legendNote) {
+      y += 14;
+      parts.push(text(image.legendNote, pad, y, { family: fam.body, size: 11, weight: 400, fill: "var(--viz-muted)" }));
+    }
+  }
+
+  // latest reading, as the page leads with it
+  if (image.figure) {
+    const big = { family: fam.display, size: 38, weight: 400, fill: "var(--viz-ink)" };
+    const unit = { family: fam.body, size: 13, weight: 400, fill: "var(--viz-muted)" };
+    const { value, note } = image.figure;
+    y += 18 + Math.round(big.size * 0.72);
+    parts.push(text(value, pad, y, big));
+    // unit beside the figure, then the note; each drops a line when it won't fit
+    let x = pad + measure(value, big) + 12;
+    const unitW = measure(image.figure.unit, unit);
+    if (x + unitW > right) {
+      y += 20;
+      x = pad;
+    }
+    parts.push(text(image.figure.unit, x, y, unit));
+    x += unitW;
+    if (note) {
+      if (x + 10 + measure(note, valueText) <= right) {
+        parts.push(text(note, x + 10, y, valueText));
+      } else {
+        y += 18;
+        parts.push(text(note, pad, y, valueText));
+      }
+    }
+    y += 4;
   }
 
   y += 12;

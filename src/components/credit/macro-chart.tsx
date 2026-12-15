@@ -78,15 +78,28 @@ export function MacroChart({
 
   const dates = own.filter((d) => dayToMs(d) >= range.from && dayToMs(d) <= range.to);
   const byDate = lines.map((l) => new Map(l.item.dates.map((d, i) => [d, l.item.values[i]])));
+  const signed = lead.transform === "diff";
+  const fmt = (v: number) => macroValue(v, lead.unit, signed);
+  // one line leads with its latest print; several each carry theirs in the legend
+  const hero =
+    lines.length === 1
+      ? {
+          value: lead.latest != null ? fmt(lead.latest) : "–",
+          unit: `${fullName(lead)}, ${lead.period ? periodLabel(lead.period, lead.frequency) : ""}`,
+          note: `prior ${macroValue(lead.prior, lead.unit, signed)} · year ago ${macroValue(lead.year_ago, lead.unit, signed)}`,
+        }
+      : null;
+  const printOf = (it: MacroIndicator) =>
+    it.period ? `${macroValue(it.latest, it.unit)}, ${periodLabel(it.period, it.frequency)}` : undefined;
+  const legendNote = "Latest print for each.";
   const series: ChartSeries[] = lines.map((l, k) => ({
     key: l.item.key,
     label: fullName(l.item),
     values: dates.map((d) => byDate[k].get(d) ?? null),
     color: l.color,
     width: lines.length === 1 ? 1.5 : 2,
+    latest: hero ? undefined : printOf(l.item),
   }));
-  const signed = lead.transform === "diff";
-  const fmt = (v: number) => macroValue(v, lead.unit, signed);
   const first = dates[0];
   const last = dates[dates.length - 1];
   const span = first && last ? `${periodLabel(first, lead.frequency, true)} to ${periodLabel(last, lead.frequency, true)}` : "";
@@ -107,6 +120,8 @@ export function MacroChart({
         title: pngTitle,
         subtitle: span ? `${pngDescription}, ${span}` : pngDescription,
         source: sourceLine(lines.map((l) => l.item)),
+        figure: hero && lead.latest != null ? hero : undefined,
+        legendNote: hero ? undefined : legendNote,
       }}
     >
       <div className="pr-22">
@@ -120,23 +135,13 @@ export function MacroChart({
       </div>
 
       <div className="mt-5">
-        {lines.length === 1 ? (
-          <HeroFigure
-            value={lead.latest != null ? fmt(lead.latest) : "–"}
-            unit={`${fullName(lead)}, ${lead.period ? periodLabel(lead.period, lead.frequency) : ""}`}
-            note={`prior ${macroValue(lead.prior, lead.unit, signed)} · year ago ${macroValue(lead.year_ago, lead.unit, signed)}`}
-          />
+        {hero ? (
+          <HeroFigure {...hero} />
         ) : (
           <>
-            <DotLegend
-              items={lines.map((l) => ({
-                label: l.item.label,
-                color: l.color,
-                value: l.item.period ? `${macroValue(l.item.latest, l.item.unit)}, ${periodLabel(l.item.period, l.item.frequency)}` : undefined,
-              }))}
-            />
+            <DotLegend items={lines.map((l) => ({ label: l.item.label, color: l.color, value: printOf(l.item) }))} />
             <p className="mt-1 text-xs" style={{ color: "var(--viz-muted)" }}>
-              Latest print for each.
+              {legendNote}
             </p>
           </>
         )}
