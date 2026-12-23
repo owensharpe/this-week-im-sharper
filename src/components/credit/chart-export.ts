@@ -1,7 +1,7 @@
 /**
  * Name: chart-export.ts
  * Author: Owen Sharpe
- * Description: Saves a chart or table panel as a watermarked PNG, always on the light palette. Charts reuse their SVG, tables are redrawn as SVG shapes and text, and the result is rasterized in the browser.
+ * Description: Saves a chart or table panel as a watermarked PNG, always on the light palette. Charts reuse their SVG (plus a pinned measurement, if there is one), tables are redrawn as SVG shapes and text, and the result is rasterized in the browser.
  */
 
 import { BRAND_NAME, brandMark } from "@/lib/brand";
@@ -215,12 +215,51 @@ async function compose(body: Body, image: ChartImage) {
 }
 
 function chartBody(chart: SVGSVGElement): Body {
+  const width = chart.viewBox.baseVal.width;
+  // a pinned measurement's readout, drawn where it sits on screen
+  const card = chart.parentElement?.querySelector<HTMLElement>('[data-export="measure"]');
+  const readout = card ? measureCard(card, chart, width) : null;
   return {
-    width: chart.viewBox.baseVal.width,
+    width,
     height: chart.viewBox.baseVal.height,
     legend: JSON.parse(chart.dataset.legend ?? "[]"),
-    markup: (x, y) => chartMarkup(chart, x, y),
+    markup: (x, y) => {
+      const plot = chartMarkup(chart, x, y);
+      if (!readout) return plot;
+      // keep it inside the image's padding when it's wider than the chart (phones)
+      const left = Math.max(4 - x, Math.min(readout.left, width + x - readout.width - 4));
+      return `${plot}<g transform="translate(${n(x + left)} ${n(y + readout.top)})">${readout.markup}</g>`;
+    },
   };
+}
+
+// the measure card redrawn as svg, laid out offscreen under .viz-light for the light palette
+function measureCard(card: HTMLElement, chart: SVGSVGElement, width: number) {
+  const chartBox = chart.getBoundingClientRect();
+  const cardBox = card.getBoundingClientRect();
+  // chart pixels per css pixel; 1 unless the svg is being scaled
+  const k = width / (chartBox.width || width);
+  const host = document.createElement("div");
+  host.className = "viz-light";
+  host.style.cssText = "position:fixed;left:-100000px;top:0;width:max-content;color:var(--viz-ink)";
+  const clone = card.cloneNode(true) as HTMLElement;
+  clone.style.position = "static";
+  clone.style.boxShadow = "none";
+  host.appendChild(clone);
+  document.body.appendChild(host);
+  try {
+    const origin = host.getBoundingClientRect();
+    const parts: string[] = [];
+    drawNode(clone, origin, parts);
+    return {
+      left: (cardBox.left - chartBox.left) * k,
+      top: (cardBox.top - chartBox.top) * k,
+      width: origin.width,
+      markup: parts.join(""),
+    };
+  } finally {
+    host.remove();
+  }
 }
 
 // panel html redrawn as svg, laid out offscreen under .viz-light for the light palette
@@ -393,7 +432,7 @@ function ascentOf(font: string): number {
   return a;
 }
 
-// on-screen chart as standalone svg: inline type, no hover or drag overlays
+// on-screen chart as standalone svg: inline type, no hover or drag overlays (a measured stretch stays)
 function chartMarkup(chart: SVGSVGElement, x: number, y: number): string {
   const clone = chart.cloneNode(true) as SVGSVGElement;
   const from = chart.querySelectorAll("text");
@@ -405,7 +444,8 @@ function chartMarkup(chart: SVGSVGElement, x: number, y: number): string {
     to[i].setAttribute("font-weight", cs.fontWeight);
     if (cs.fontVariantNumeric !== "normal") to[i].setAttribute("style", `font-variant-numeric:${cs.fontVariantNumeric}`);
   });
-  clone.querySelectorAll('[pointer-events="none"]').forEach((n) => n.remove());
+  clone.querySelectorAll('[pointer-events="none"]:not([data-export="keep"])').forEach((n) => n.remove());
+  clone.querySelectorAll("[data-export]").forEach((n) => n.removeAttribute("data-export"));
   for (const el of [clone, ...Array.from(clone.querySelectorAll("*"))]) el.removeAttribute("class");
   for (const a of ["tabindex", "role", "aria-label", "style", "data-chart", "data-legend"]) clone.removeAttribute(a);
   clone.setAttribute("x", String(x));

@@ -6,7 +6,7 @@
 
 "use client";
 
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { type Ref, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { bp, pct, signedBp } from "./format";
 import { heatStyle } from "./palette";
@@ -154,6 +154,33 @@ const HALO = {
 
 type Placed = { label: string; at: number; anchor: "start" | "middle" | "end" };
 
+type Box = { l: number; r: number; t: number; b: number };
+
+/** length of segment a→b inside a box (liang-barsky clip) */
+function insideLength(ax: number, ay: number, bx: number, by: number, box: Box): number {
+  const dx = bx - ax;
+  const dy = by - ay;
+  const p = [-dx, dx, -dy, dy];
+  const q = [ax - box.l, box.r - ax, ay - box.t, box.b - ay];
+  let t0 = 0;
+  let t1 = 1;
+  for (let k = 0; k < 4; k++) {
+    if (p[k] === 0) {
+      if (q[k] < 0) return 0;
+      continue;
+    }
+    const t = q[k] / p[k];
+    if (p[k] < 0) {
+      if (t > t1) return 0;
+      t0 = Math.max(t0, t);
+    } else {
+      if (t < t0) return 0;
+      t1 = Math.min(t1, t);
+    }
+  }
+  return (t1 - t0) * Math.hypot(dx, dy);
+}
+
 export function formatValue(v: number | null | undefined, unit: Unit): string {
   if (v == null) return "–";
   if (unit === "pct") return pct(v);
@@ -196,6 +223,9 @@ export function LineChart({
   const dragRef = useRef<{ from: number; to: number; mode: DragMode } | null>(null);
   // finished measurement, in data units to survive resize; click or escape clears
   const [measured, setMeasured] = useState<{ from: number; to: number } | null>(null);
+  // measure card's size, so it can be parked where it hides the least line
+  const cardRef = useRef<HTMLDivElement>(null);
+  const [cardSize, setCardSize] = useState<{ w: number; h: number } | null>(null);
   const clipId = useId().replace(/:/g, "");
 
   const margin = {
@@ -354,6 +384,53 @@ export function LineChart({
     if (ib > ia) sel = { ia, ib };
   }
   const showHover = active != null && !brushing && !sel;
+
+  // runs before paint, so the card never flashes in its first spot
+  useLayoutEffect(() => {
+    const el = cardRef.current;
+    if (!el) return;
+    const w = el.offsetWidth;
+    const h = el.offsetHeight;
+    setCardSize((s) => (s && s.w === w && s.h === h ? s : { w, h }));
+  }, [sel?.ia, sel?.ib, series, unit, measure, width]);
+
+  // measure card spot: whichever covers the least line, then nearest the stretch, top before bottom
+  let cardAt: { left: number; top: number } | null = null;
+  if (sel && cardSize) {
+    const { w, h } = cardSize;
+    const mid = (px(x[sel.ia]) + px(x[sel.ib])) / 2;
+    // stay inside the plot so axis labels stay readable; wider than the whole chart (phones), centre it
+    const fits = w <= plotW;
+    const minL = fits ? margin.left : Math.min(0, (width - w) / 2);
+    const maxL = Math.max(minL, fits ? width - margin.right - w : width - w);
+    const clampL = (l: number) => Math.min(maxL, Math.max(minL, l));
+    const lefts = [clampL(mid - w / 2), ...Array.from({ length: 13 }, (_, k) => minL + ((maxL - minL) * k) / 12)];
+    const tops = [0, margin.top + plotH - h - 4];
+    const points = series.map((s) =>
+      s.values.flatMap((v, i) => (v == null ? [] : [[px(x[i]), py(v)] as const]))
+    );
+    let best = Infinity;
+    for (const [row, top] of tops.entries()) {
+      for (const left of lefts) {
+        // a little air around the card counts as covered
+        const box = { l: left - 4, r: left + w + 4, t: top - 4, b: top + h + 4 };
+        let covered = 0;
+        for (const pts of points) {
+          for (let i = 1; i < pts.length; i++) {
+            const [ax, ay] = pts[i - 1];
+            const [bx, by] = pts[i];
+            if (bx < box.l || ax > box.r) continue;
+            covered += insideLength(ax, ay, bx, by, box);
+          }
+        }
+        const score = covered * 100 + Math.abs(left + w / 2 - mid) * 0.1 + row * 20;
+        if (score < best) {
+          best = score;
+          cardAt = { left, top };
+        }
+      }
+    }
+  }
 
   return (
     <div ref={ref} className="relative select-none">
@@ -528,7 +605,8 @@ export function LineChart({
         )}
 
         {sel && (
-          <g pointerEvents="none">
+          // kept by the png export, so a pinned measurement downloads with the chart
+          <g pointerEvents="none" data-export="keep">
             <rect
               x={px(x[sel.ia])}
               y={margin.top}
@@ -571,7 +649,15 @@ export function LineChart({
           series={series}
           unit={unit}
           measure={measure}
-          left={Math.min(width - 130, Math.max(130, (px(x[sel.ia]) + px(x[sel.ib])) / 2)) / width}
+          cardRef={cardRef}
+          // first render, before the card is measured: centred over the stretch, as before
+          at={
+            cardAt ?? {
+              left: Math.min(width - 260, Math.max(0, (px(x[sel.ia]) + px(x[sel.ib])) / 2 - 130)),
+              top: 0,
+            }
+          }
+          width={width}
         />
       )}
 
@@ -625,22 +711,36 @@ function MeasureCard({
   series,
   unit,
   measure,
-  left,
+  cardRef,
+  at,
+  width,
 }: {
   sel: { ia: number; ib: number };
   x: number[];
   series: ChartSeries[];
   unit: Unit;
   measure: { percent: boolean; goodWhen: "up" | "down" | "neutral" };
-  left: number;
+  cardRef: Ref<HTMLDivElement>;
+  /** top-left corner in chart pixels */
+  at: { left: number; top: number };
+  width: number;
 }) {
   const days = Math.round((x[sel.ib] - x[sel.ia]) / DAY);
   const value = (v: number) => (unit === "index" ? v.toFixed(1) : unit === "pct" ? pct(v) : bp(v));
   return (
     <div
+      ref={cardRef}
       role="status"
-      className="pointer-events-none absolute top-0 z-10 -translate-x-1/2 rounded-md border px-3 py-2 text-xs shadow-sm"
-      style={{ left: `${left * 100}%`, background: "var(--viz-panel)", borderColor: "var(--viz-border)", color: "var(--viz-ink)" }}
+      // redrawn into the png by chart-export
+      data-export="measure"
+      className="pointer-events-none absolute z-10 rounded-md border px-3 py-2 text-xs shadow-sm"
+      style={{
+        left: `${(at.left / width) * 100}%`,
+        top: at.top,
+        background: "var(--viz-panel)",
+        borderColor: "var(--viz-border)",
+        color: "var(--viz-ink)",
+      }}
     >
       <p className="mb-1 whitespace-nowrap font-mono text-[10px] uppercase tracking-wider" style={{ color: "var(--viz-muted)" }}>
         {shortDate(x[sel.ia], true)} → {shortDate(x[sel.ib], true)} · {days.toLocaleString("en-US")} days
