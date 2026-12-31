@@ -25,7 +25,7 @@ He's also not afraid to scale things back. The Fed still meets eight times a yea
 
 My call is that the December 2027 projections come out without a dot plot, whether it gets scrapped outright or replaced with something vaguer. If that happens, traders will lose their favorite cheat sheet for the path of rates, and I'd expect a lot more drama around each meeting while everyone figures out what to watch instead.
 
-_GRADE DETERMINATE: whether the December 2027 Summary of Economic Projections includes a dot plot._
+_Grade Determinate: whether the December 2027 Summary of Economic Projections includes a dot plot._
 
 ## 2. The Yield Curve Inverts Before July (60%)
 
@@ -35,7 +35,7 @@ The front end is the easy part. The 2-year moves with what the market expects th
 
 The long end is where the dollar comes in. The dollar index is [on track for its best year since 2015](https://www.cnbc.com/2026/12/29/dollar-price-today-euro-federal-reserve.html), up about 8.6%, and it's at its highest level since March 2025 (it was at 106.76 on December 29). A stronger dollar makes imports cheaper and tightens financial conditions on its own, which should mean less inflation down the road. And if investors expect less inflation later, they don't need as much extra yield to hold the 10-year. That's how you get a 10-year that stalls (or falls) while the 2-year keeps climbing. The 2s10s spent about two years inverted from mid-2022 to late 2024, so this wouldn't exactly be new territory.
 
-_GRADE DETERMINATE: the 2s10s closing below zero on at least one day between January 1 and June 30, 2027._
+_Grade Determinate: the 2s10s closing below zero on at least one day between January 1 and June 30, 2027._
 
 ## 3. The 10-Year Ends 2027 Below 5% (70%)
 
@@ -43,7 +43,7 @@ This one goes hand in hand with the last one. The 10-year [closed at 5.21% today
 
 The case for lower yields is basically the rest of these predictions. Hikes slow the economy down, unemployment drifts higher (see #5), credit gets wobbly (see #4) and a strong dollar keeps a lid on inflation. All of that tends to push investors toward Treasuries, which pulls yields down. The risk is the other side of the bond market, which would be a ton of supply to fund deficits, and investors demanding more term premium to hold long bonds. If that wins out, the 10-year could just as easily end the year at 5.5%, but I'm going with the economy.
 
-_GRADE DETERMINATE: the 10-year yield below 5.00% on December 17, 2027._
+_Grade Determinate: the 10-year yield below 5.00% on December 17, 2027._
 
 ## 4. IG Stays Tight, HY Cracks Toward 400 (60%)
 
@@ -53,7 +53,7 @@ The stress starts at the bottom. CCC spreads are at 1,344bp, close to their high
 
 Then there are returns. High yield beat IG this year: through December 30, the ICE BofA high-yield index returned 0.38%, versus -0.98% for IG. I think that flips in 2027. If junk spreads widen and the 10-year comes down (#3), IG wins on both fronts, since IG bonds tend to be longer and get more of a boost from falling yields, while HY takes the hit from wider spreads.
 
-_GRADE DETERMINATE: IG spreads below 100bp on December 17, 2027, HY spreads above 400bp for at least 20 trading days during 2027 and at 375bp or wider on December 17, and IG beating HY on total return for 2027._
+_Grade Determinate: IG spreads below 100bp on December 17, 2027, HY spreads above 400bp for at least 20 trading days during 2027 and at 375bp or wider on December 17, and IG beating HY on total return for 2027._
 
 ## 5. AI Pushes Unemployment To 4.5% (50%)
 
@@ -65,7 +65,7 @@ Where I think 2027 gets different is RSI, or recursive self-improvement. That's 
 
 To be fair, Challenger counts announcements, not confirmed causes, and "we're cutting jobs because of AI" sounds a lot better on an earnings call than "demand is slowing." But I don't think that distinction matters much if the unemployment rate is climbing either way.
 
-_GRADE DETERMINATE: the November 2027 unemployment rate (out in early December 2027) at 4.5% or higher._
+_Grade Determinate: the November 2027 unemployment rate (out in early December 2027) at 4.5% or higher._
 
 ## 6. The S&P Breaks 8,000, But Not By Much (30%)
 
@@ -75,7 +75,7 @@ The S&P [closed at 7,266 on December 30](https://fred.stlouisfed.org/series/SP50
 
 Yes, I know this doesn't totally square with rising unemployment and wider junk spreads. My excuse is that the index is driven by a handful of giant AI names, lower long-term yields help stock valuations, and the S&P has a habit of not caring much about the rest of the economy. That's also why this one gets the lowest confidence on the list. Picking an exact number is a fun way to be wrong.
 
-_GRADE DETERMINATE: at least one S&P close above 8,000 in 2027, no close above 8,400, and a close between 7,900 and 8,300 on December 17, 2027._
+_Grade Determinate: at least one S&P close above 8,000 in 2027, no close above 8,400, and a close between 7,900 and 8,300 on December 17, 2027._
 
 ## 7. OpenAI Goes Public After May, Valued Under $1.5 Trillion (50%)
 
@@ -85,7 +85,7 @@ The bigger question is what investors are actually buying. OpenAI ended November
 
 On valuation, the last number OpenAI officially announced was [$852 billion](https://openai.com/index/accelerating-the-next-phase-ai/), from its $122 billion round in March. It's since [raised about $11 billion at $1.25 trillion](https://www.bloomberg.com/news/articles/2026-11-06/openai-completes-11-billion-portion-of-funding-at-1-25-trillion-value), but the rest of that round has been slow to fill, and OpenAI [cut its target](https://www.cnbc.com/2026/10/31/openai-fundraising-20-billion-valuation.html) from about $30 billion to $20 billion as some investors scaled back. Meanwhile, [Anthropic listed in November](https://www.cnbc.com/2026/11/19/anthropic-ipo-ant-live-updates.html) at $83 a share, opened at $111.50 and closed its first day at $97, which tells you investors were excited, just not infinitely excited. I think OpenAI comes in under $1.5 trillion. The risk is that Anthropic's market cap (somewhere between $1.3 trillion and $1.8 trillion, depending on who's counting shares) gives OpenAI's bankers an excuse to aim higher.
 
-_GRADE DETERMINATE: OpenAI's first trade happening between June 1 and December 31, 2027, at an IPO price that values it below $1.5 trillion._
+_Grade Determinate: OpenAI's first trade happening between June 1 and December 31, 2027, at an IPO price that values it below $1.5 trillion._
 
 ## 8. Databricks And Stripe Stay Private (90%)
 
@@ -95,7 +95,7 @@ Start with Databricks. It just [raised $4 billion at a $236 billion valuation](h
 
 Stripe is even easier. It was last valued at [$159 billion](https://stripe.com/newsroom/news/stripe-2025-update), and it's been running [regular tender offers](https://techcrunch.com/2026/02/24/stripes-valuation-soars-74-to-159-billion/) so employees and early investors can cash out without an IPO. John Collison [said back in January](https://www.bloomberg.com/news/articles/2026-01-20/stripe-s-collison-says-no-rush-for-payment-firm-to-go-public), "We're still not in any rush," and I believe him. If they need a reason to stay private, they can look at CoreWeave as an example, which is down about 70% from its June 2025 peak.
 
-_GRADE DETERMINATE: neither Databricks nor Stripe trading publicly by December 31, 2027._
+_Grade Determinate: neither Databricks nor Stripe trading publicly by December 31, 2027._
 
 ## 9. Marco Rubio Leaves The Cabinet (45%)
 
@@ -109,9 +109,9 @@ He followed that up by saying he has "no plans to do anything other than that," 
 
 Now for the other side. Bloomberg [reported on December 18](https://news.bgov.com/bloomberg-government-news/rubio-leans-against-running-in-2028-if-vance-seeks-nomination) that Rubio is leaning against running in 2028, pointing to a tough environment for Republicans, a possibly better shot in 2032 and his friendship with JD Vance (he's said before that he wouldn't run against him). That's the main reason this one isn't higher. But a presidential run isn't the only way out of the cabinet. He's doing two jobs at once, and starting next week Democrats run every House committee, which means he'll be the one answering for a strike on Cuba that Congress never signed off on. And let's not forget how Trump's first-term cabinet went: his first Secretary of State, Rex Tillerson, found out he was fired through a tweet. On the flip side, if things with Cuba keep escalating (see #10), it's hard to picture Rubio walking away from his signature project halfway through.
 
-_GRADE DETERMINATE: Rubio no longer serving as Secretary of State, or having announced his departure, by December 31, 2027. However, giving up only the national security adviser job doesn't count._
+_Grade Determinate: Rubio no longer serving as Secretary of State, or having announced his departure, by December 31, 2027. However, giving up only the national security adviser job doesn't count._
 
-## 10. Wild Card: The US Goes For Cuba, China Goes For Taiwan (20%)
+## 10. The US Goes For Cuba, China Goes For Taiwan (20%)
 
 Yeah, I'm going cuckoo on this one, but I felt that there has to be at least ONE crazy thing in here. Although, this idea got a lot less outlandish this week. On December 28, US F-35s [struck a naval shipyard in Havana](https://abcnews.com/International/us-launches-precision-strike-cuba-trump/story?id=139204908), in what Trump described as taking out Cuba's "offensive drone and missile program." Cuba [cut its remaining diplomatic ties](https://abcnews.com/US/wireStory/trump-us-launched-strikes-cubas-drone-missile-program-139204916) and ordered American diplomats out of Havana. And when asked why the US didn't do more, Trump said:
 
@@ -121,7 +121,7 @@ So here's my wild card: if the US actually moves to take control of Cuba (an inv
 
 The bar matters here, because Beijing talks about "reunification" basically every week. So for this to count, China has to actually do something. I'm talking something like a blockade or "quarantine" of Taiwan, or seizing one of Taiwan's outlying islands. And if the US doesn't make a move on Cuba, this one doesn't count either way.
 
-_GRADE DETERMINATE: if (and only if) the US invades, occupies or formally moves to annex Cuba in 2027, China blockading Taiwan or seizing one of its outlying islands by December 31, 2027._
+_Grade Determinate: if (and only if) the US invades, occupies or formally moves to annex Cuba in 2027, China blockading Taiwan or seizing one of its outlying islands by December 31, 2027._
 
 So those are my predictions for 2027. Let's see how wrong (or right) I am. Have a happy New Year!
 
